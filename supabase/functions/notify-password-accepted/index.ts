@@ -10,7 +10,7 @@ Deno.serve(async (req) => {
   try {
     const auth = req.headers.get("Authorization") ?? "";
     const { id } = await req.json();
-    const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
+    const sb = createClient(Deno.env.get("SUPABASE_URL")!, (req.headers.get("apikey") ?? Deno.env.get("SUPABASE_ANON_KEY") ?? ""), { global: { headers: { Authorization: auth } } });
     // RLS: only the chosen teacher or the admin can read this row
     const { data, error } = await sb.from("password_requests").select("username,email,status,decided_at").eq("id", id).single();
     if (error || !data || data.status !== "accepted") return new Response(JSON.stringify({ error: "not allowed" }), { status: 403, headers: cors });

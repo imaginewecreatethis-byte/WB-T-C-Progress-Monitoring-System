@@ -404,6 +404,7 @@
     return m;
   }
   async function login(identifier, password) {
+    loggingOut = false;
     if (textProblem(String(identifier || "").split("@")[0]) === "symbols" || textProblem(password) === "symbols") {
       return fail("That email or password has characters that aren't allowed.");
     }

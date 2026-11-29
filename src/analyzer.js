@@ -205,9 +205,6 @@
       img.onload = function() {
         URL.revokeObjectURL(url);
         var w = img.naturalWidth, h = img.naturalHeight;
-        if (Math.min(w, h) < need.min) {
-          return resolve({ ok: false, message: "This picture is too small (" + w + "\xD7" + h + "). Please upload a clearer, full picture of " + need.label + " \u2014 at least " + need.min + " pixels on the short side." });
-        }
         var scale = Math.min(1, 1600 / Math.max(w, h));
         var cw = Math.round(w * scale), ch = Math.round(h * scale);
         var canvas = document.createElement("canvas");
@@ -217,23 +214,6 @@
         ctx.fillStyle = "#fff";
         ctx.fillRect(0, 0, cw, ch);
         ctx.drawImage(img, 0, 0, cw, ch);
-        var data;
-        try {
-          data = ctx.getImageData(0, 0, cw, ch).data;
-        } catch (e) {
-          return resolve({ ok: false, message: "Couldn\u2019t read that picture. Please try another one." });
-        }
-        var n = 0, sum = 0, sum2 = 0, step = Math.max(1, Math.floor(data.length / 4 / 20000)) * 4;
-        for (var i = 0; i < data.length; i += step) {
-          var g = (data[i] + data[i + 1] + data[i + 2]) / 3;
-          sum += g;
-          sum2 += g * g;
-          n++;
-        }
-        var mean = sum / n, sd = Math.sqrt(Math.max(0, sum2 / n - mean * mean));
-        if (sd < 6) {
-          return resolve({ ok: false, message: "This picture looks blank or a single colour. Please upload a real picture of " + need.label + "." });
-        }
         canvas.toBlob(function(blob) {
           if (!blob) return resolve({ ok: false, message: "Couldn\u2019t prepare that picture. Please try another one." });
           var base = file.name.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9 _.-]/g, "").trim() || "picture";

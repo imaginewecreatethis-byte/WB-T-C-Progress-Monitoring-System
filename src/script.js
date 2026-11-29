@@ -77,7 +77,7 @@
     return '<span class="chip-status ' + status + '">' + label + "</span>";
   }
   function passwordFieldHTML(id, label, placeholder, value) {
-    return '<label class="field"><div class="field-label">' + esc(label) + '</div><div class="password-wrap"><input class="input" type="password" id="' + id + '" placeholder="' + esc(placeholder || "") + '" value="' + esc(value || "") + '" maxlength="64" required><button type="button" class="pw-toggle" data-target="' + id + '" aria-label="Show password">' + I.eye(16) + "</button></div></label>";
+    return '<label class="field"><div class="field-label">' + esc(label) + '</div><div class="password-wrap"><input class="input" type="password" id="' + id + '" placeholder="' + esc(placeholder || "") + '" value="' + esc(value || "") + '" maxlength="64" required><button type="button" class="pw-toggle" data-target="' + id + '" aria-label="Show password">' + I.eyeOff(16) + "</button></div></label>";
   }
   var captchas = {};
   function captchaHTML(id) {
@@ -152,7 +152,8 @@
         var input = document.getElementById(btn.dataset.target);
         var showing = input.type === "text";
         input.type = showing ? "password" : "text";
-        btn.innerHTML = showing ? I.eye(16) : I.eyeOff(16);
+        btn.innerHTML = showing ? I.eyeOff(16) : I.eye(16);
+        btn.setAttribute("aria-label", showing ? "Show password" : "Hide password");
       });
     });
   }
@@ -281,7 +282,7 @@
   }
   function fileListHTML(uploads, perms) {
     return uploads.length === 0 ? '<div style="font-size:11.5px;color:var(--sub);margin-top:6px;">No files submitted yet.</div>' : '<div style="margin-top:8px;">' + uploads.map(function(u) {
-      return '<div class="file-item"><div class="file-row">' + kindIcon(u.kind) + '<span class="name" title="' + esc(u.name) + '">' + esc(u.name) + '</span><span class="date">' + D.fmtDate(u.date) + "</span>" + fileActionsHTML(u, perms) + "</div>" + (u.kind === "image" ? "" : progressHTML(u.progress)) + "</div>";
+      return '<div class="file-item tap-item" data-open-card="' + esc(u.id || "") + '" tabindex="0" role="button" title="Tap to view"><div class="file-row">' + kindIcon(u.kind) + '<span class="name" title="' + esc(u.name) + '">' + esc(u.name) + '</span><span class="date">' + D.fmtDate(u.date) + "</span>" + fileActionsHTML(u, perms) + "</div>" + (u.kind === "image" ? "" : progressHTML(u.progress)) + "</div>";
     }).join("") + "</div>";
   }
   function findFile(fileId) {
@@ -446,10 +447,16 @@
       bodyHTML: zebraTableHTML(["Student", "Sent", "Status"], rows, "shieldCheck", "No password requests.")
     });
   }
+  function accountName(req) {
+    var u = D.getDB().users.filter(function(x) {
+      return x.id === req.user_id;
+    })[0];
+    return u && u.name || req.full_name;
+  }
   function openRequestReview(req, render) {
-    var m = openModal('<div class="modal-overlay"><div class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><h3>' + I.shieldCheck(17) + ' Password change request</h3><button type="button" class="modal-close" data-close aria-label="Close">' + I.x(18) + '</button></div><div class="modal-body form-body"><div id="rvMsg"></div><dl class="acct-list"><dt>Username</dt><dd>' + esc(req.username) + "</dd><dt>Email</dt><dd>" + esc(req.email) + "</dd><dt>Date sent</dt><dd>" + esc(D.fmtDateTime(req.created_at)) + "</dd><dt>New password</dt><dd>Hidden for security. It is applied when you accept.</dd></dl>" + [["rvId", "Student ID", req.student_no], ["rvName", "Full name", req.full_name], ["rvCourse", "Course", req.course]].map(function(r) {
-      return '<label class="consent-check req-check"><input type="checkbox" id="' + r[0] + '"' + (req.status !== "pending" ? " disabled" : "") + '><span><b>' + esc(r[1]) + ":</b> " + esc(r[2]) + ' <span class="auto-note">\u2014 tick if it matches your records</span></span></label>';
-    }).join("") + (req.status === "pending" ? '<div class="auto-note" style="margin-top:8px;">Tick at least 2 to accept. Only real students should be accepted.</div>' : '<div class="auto-note" style="margin-top:8px;">This request was ' + esc(req.status) + (req.decided_by_name ? " by " + esc(req.decided_by_name) : "") + ".</div>") + '</div><div class="modal-foot acct-foot">' + (req.status === "pending" ? '<button type="button" class="btn btn-red small" id="rvAccept" disabled>Accept to change password</button><button type="button" class="btn btn-danger small" id="rvDecline">Decline</button>' : "") + '<button type="button" class="btn btn-ghost small" data-close>Close</button></div></div></div>');
+    var m = openModal('<div class="modal-overlay"><div class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><h3>' + I.shieldCheck(17) + ' Password change request</h3><button type="button" class="modal-close" data-close aria-label="Close">' + I.x(18) + '</button></div><div class="modal-body form-body"><div id="rvMsg"></div><dl class="acct-list"><dt>Name</dt><dd>' + esc(accountName(req)) + "</dd><dt>Email</dt><dd>" + esc(req.email) + "</dd><dt>Date sent</dt><dd>" + esc(D.fmtDateTime(req.created_at)) + "</dd><dt>New password</dt><dd>Hidden for security. It is applied when you accept.</dd></dl>" + [["rvId", "Student ID", req.student_no], ["rvName", "Full name", req.full_name], ["rvCourse", "Course", req.course]].map(function(r) {
+      return '<label class="consent-check req-check"><input type="checkbox" id="' + r[0] + '"' + (req.status !== "pending" ? " disabled" : "") + '><span><b>' + esc(r[1]) + ":</b> " + esc(r[2]) + '</span></label>';
+    }).join("") + (req.status === "pending" ? "" : '<div class="auto-note" style="margin-top:8px;">This request was ' + esc(req.status) + (req.decided_by_name ? " by " + esc(req.decided_by_name) : "") + ".</div>") + '</div><div class="modal-foot acct-foot">' + (req.status === "pending" ? '<button type="button" class="btn btn-red small" id="rvAccept" disabled>Accept to change password</button><button type="button" class="btn btn-danger small" id="rvDecline">Decline</button>' : "") + '<button type="button" class="btn btn-ghost small" data-close>Close</button></div></div></div>');
     $all("[data-close]", m.el).forEach(function(b) {
       b.addEventListener("click", m.close);
     });
@@ -550,7 +557,7 @@
   function openFilePopup(hit, me, render) {
     var up = hit.upload, isImage = up.kind === "image";
     var m = openModal(
-      '<div class="modal-overlay"><div class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><h3>' + kindIcon(up.kind, 17) + ' File</h3><button type="button" class="modal-close" data-close aria-label="Close">' + I.x(18) + '</button></div><div class="modal-body form-body"><div class="pop-line"><span class="pop-key">File name:</span> <b class="pop-val">' + esc(up.name) + '</b></div><div class="pop-line"><span class="pop-key">Username:</span> <b class="pop-val">' + esc(usernameOf(hit.owner)) + '</b> <span class="auto-note">' + esc(hit.owner.name) + " \xB7 " + esc(hit.task.title) + '</span></div><div class="pop-grid"><button type="button" class="btn btn-red small pop-wide" data-pop="view">' + I.eye(13) + ' View file</button><button type="button" class="btn btn-ghost small" data-pop="download">' + I.download(13) + " Download</button>" + (isImage ? '<button type="button" class="btn btn-ghost small" disabled title="Images have no document review">' + I.search(13) + " Documented Review</button>" : '<button type="button" class="btn btn-ghost small" data-pop="review">' + I.search(13) + " Documented Review</button>") + '' + (me.role === "user" ? "" : '<button type="button" class="btn btn-ghost small" data-pop="revise">' + I.send(13) + ' Revision notice</button><button type="button" class="btn btn-danger small" data-pop="delete">' + I.trash(13) + " Delete</button>") + "</div>" + (isImage ? "" : '<div class="pop-progress">' + progressHTML(up.progress) + "</div>") + '<div class="pop-line" style="margin-top:12px;"><span class="pop-key">Date:</span> <b class="pop-val">' + esc(D.fmtDateTime(up.date)) + '</b></div></div><div class="modal-foot"><button type="button" class="btn btn-primary small" data-close>Close</button></div></div></div>'
+      '<div class="modal-overlay"><div class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><h3>' + kindIcon(up.kind, 17) + ' File</h3><button type="button" class="modal-close" data-close aria-label="Close">' + I.x(18) + '</button></div><div class="modal-body form-body"><div class="pop-line"><span class="pop-key">File name:</span> <b class="pop-val">' + esc(up.name) + '</b></div><div class="pop-line"><span class="pop-key">Name:</span> <b class="pop-val">' + esc(hit.owner.name) + '</b> <span class="auto-note">' + esc(hit.task.title) + '</span></div><div class="pop-grid"><button type="button" class="btn btn-red small pop-wide" data-pop="view">' + I.eye(13) + ' View file</button><button type="button" class="btn btn-ghost small" data-pop="download">' + I.download(13) + " Download</button>" + (isImage ? '<button type="button" class="btn btn-ghost small" disabled title="Images have no document review">' + I.search(13) + " Documented Review</button>" : '<button type="button" class="btn btn-ghost small" data-pop="review">' + I.search(13) + " Documented Review</button>") + '' + (me.role === "user" ? "" : '<button type="button" class="btn btn-ghost small" data-pop="revise">' + I.send(13) + ' Revision notice</button><button type="button" class="btn btn-danger small" data-pop="delete">' + I.trash(13) + " Delete</button>") + "</div>" + (isImage ? "" : '<div class="pop-progress">' + progressHTML(up.progress) + "</div>") + '<div class="pop-line" style="margin-top:12px;"><span class="pop-key">Date:</span> <b class="pop-val">' + esc(D.fmtDateTime(up.date)) + '</b></div></div><div class="modal-foot"><button type="button" class="btn btn-primary small" data-close>Close</button></div></div></div>'
     );
     $all("[data-close]", m.el).forEach(function(b) {
       b.addEventListener("click", m.close);
@@ -1330,20 +1337,28 @@
   var notesOpen = null;
   function updateNotesHTML() {
     var releases = [
+      { title: "Update 5.1 features (Nov. 30 2026)", items: [
+        ["Login", "Forgot Password now sits on the same row as Log in."],
+        ["Files", "tap any file row in a Course Project card or a student table to view it."],
+        ["Pictures", "Frontpage Book and Certification ask for a confirmation before upload."],
+        ["Password", "the eye icon is now crossed out while the password is hidden."],
+        ["Teacher request", "Full name is now First name and Last name."],
+        ["Timeout", "the idle timeout keeps counting after the tab is closed."]
+      ] },
       { title: "Update 5 features (Nov. 25 2026)", items: [
-        ["Forgot password", "New added method Send Teacher Request: pick a teacher and send your Student ID, full name, course and new password. The teacher checks your details and accepts it."],
-        ["Gallery", "UI/UX Update functionality"],
+        ["Forgot password", "new Send Teacher Request: pick a teacher and send your Student ID, full name, course and new password. The teacher checks your details and accepts it."],
+        ["Gallery", "tap any card to see the file name, username, View file, Document Review, Download, date and progress."],
         ["Documents", "BSIE files are checked as a Feasibility Study and BSBA files as a Research paper."],
         ["Pictures", "Frontpage Book and Certification accept JPG, PNG, WebP, GIF or BMP and are shrunk automatically."],
-        ["Release Clearance", "UI/UX Update Effectiveness"]
+        ["Release Clearance", "choose the course (BSIT, DIT, BSIE, BSBA) for the letter."]
       ] },
       { title: "Update 4.1 features (Nov. 18 2026)", items: [
-        ["Register", "Name is now First name and Last name. Its for verification update"],
-        ["Login", "3 wrong passwords a Forgot password button appears. Enter your email, type the captcha and a reset link is emailed to you."],
-        ["Notifications", "Delete all button, and Delete selected button (Notification and Revision Notice)."],
-        ["Student Gallery", "folders per Students"],
+        ["Register", "Name is now First name and Last name. If the email or the name is already registered, a new account is not allowed."],
+        ["Login", "After 3 wrong passwords a Forgot password button appears. Enter your email, type the captcha and a reset link is emailed to you."],
+        ["Notifications", "Delete all, or tick notices and Delete selected (Notification and Revision Notice)."],
+        ["Student Gallery", "folders per classmate, like the Teacher and Admin gallery. Gallery cards are now equal in size."],
         ["Admin Student Progress", "compact rows per course (BSIT, DIT, BSIE, BSBA). Tap a row to see its students."],
-        ["Admin Teacher Accounts", "Student Accounts grouped by course. Tap a teacher or student to view the account, Delete, or Change password (Note: make sure this student no longer active)."]
+        ["Admin Teacher Accounts", "Student Accounts grouped by course. Tap a teacher or student to view the account, Delete, or Change password (5-second wait, captcha, Privacy & Policy)."]
       ] },
       { title: "Update 4 features (Nov. 12 2026)", items: [
         ["Idle timeout", "Student 1hr 30min, Teacher & Admin 30min. A notice appears after the session closes."],
@@ -1381,6 +1396,13 @@
     }, true);
     var rec = D.recoveryParams();
     var already = rec ? null : D.getCurrentUser();
+    var staleMsg = null;
+    if (already && idleExpiredFor(already.role)) {
+      D.logout().then(null, function() {
+      });
+      already = null;
+      staleMsg = { type: "error", text: "You were logged out because there was no activity for too long. Please log in again." };
+    }
     if (already) {
       var dest = already.role === "user" ? "pages/userpage.html" : already.role === "admin" ? "pages/adminpage.html" : "pages/superadminpage.html";
       window.location.href = dest;
@@ -1399,7 +1421,7 @@
       showForgot: false,
       fEmail: "",
       resetTokens: null,
-      rq: { studentNo: "", fullName: "", course: "", password: "", teacher: "" },
+      rq: { studentNo: "", first: "", last: "", course: "", password: "", teacher: "" },
       rqEmail: "",
       teachers: null,
       rProgram: D.PROGRAMS[0],
@@ -1408,7 +1430,7 @@
     var app = $("#app");
     function captureFormState() {
       var rqp = $("#rqPassword");
-      if (rqp) state.rq = { password: rqp.value, studentNo: $("#rqStudentNo").value, fullName: $("#rqFullName").value, course: $("#rqCourse").value, teacher: $("#rqTeacher").value };
+      if (rqp) state.rq = { password: rqp.value, studentNo: $("#rqStudentNo").value, first: $("#rqFirst").value, last: $("#rqLast").value, course: $("#rqCourse").value, teacher: $("#rqTeacher").value };
       var idEl = $("#fIdentifier"), pwEl = $("#fPassword");
       if (idEl) state.identifier = idEl.value;
       if (pwEl) state.password = pwEl.value;
@@ -1435,13 +1457,13 @@
       var opts = state.teachers === null ? '<option value="">Loading teachers\u2026</option>' : state.teachers.length ? '<option value="">Select teacher</option>' + state.teachers.map(function(t) {
         return '<option value="' + esc(t.id) + '"' + (r.teacher === t.id ? " selected" : "") + ">" + esc(t.name) + "</option>";
       }).join("") : '<option value="">No teacher available</option>';
-      return '<form id="requestForm"><h3 class="form-h">Teacher request</h3><p class="auto-note" style="margin:0 0 10px;"><b>' + esc(uname) + "</b> (" + esc(state.rqEmail) + ") is requesting a password change. Your teacher checks your details and, if they match, changes your password to the one you type here.</p>" + passwordFieldHTML("rqPassword", "Enter new password", "Create a password", r.password) + '<label class="field"><div class="field-label">Student ID</div><input class="input" id="rqStudentNo" placeholder="Student ID" value="' + esc(r.studentNo) + '" maxlength="25" autocomplete="off" required></label><label class="field"><div class="field-label">Full name</div><input class="input" id="rqFullName" placeholder="Full name" value="' + esc(r.fullName) + '" maxlength="80" required></label><label class="field"><div class="field-label">Course</div><input class="input" id="rqCourse" placeholder="Course (e.g. BSIT)" value="' + esc(r.course) + '" maxlength="40" required></label><label class="field"><div class="field-label">Select teacher</div><select class="input" id="rqTeacher" required>' + opts + '</select></label><button type="submit" class="btn btn-red" id="rqSubmit">Send request</button><button type="button" class="btn btn-ghost" id="rqBack" style="margin-top:8px;width:100%;">Back</button></form>';
+      return '<form id="requestForm"><h3 class="form-h">Teacher request</h3><p class="auto-note" style="margin:0 0 10px;"><b>' + esc(uname) + "</b> (" + esc(state.rqEmail) + ") is requesting a password change. Your teacher checks your details and, if they match, changes your password to the one you type here.</p>" + passwordFieldHTML("rqPassword", "Enter new password", "Create a password", r.password) + '<label class="field"><div class="field-label">Student ID</div><input class="input" id="rqStudentNo" placeholder="Student ID" value="' + esc(r.studentNo) + '" maxlength="25" autocomplete="off" required></label><div class="field"><div class="field-label">Name</div><div class="name-row"><input class="input" id="rqFirst" placeholder="First name" aria-label="First name" value="' + esc(r.first) + '" maxlength="30" required><input class="input" id="rqLast" placeholder="Last name" aria-label="Last name" value="' + esc(r.last) + '" maxlength="30" required></div></div><label class="field"><div class="field-label">Course</div><input class="input" id="rqCourse" placeholder="Course (e.g. BSIT)" value="' + esc(r.course) + '" maxlength="40" required></label><label class="field"><div class="field-label">Select teacher</div><select class="input" id="rqTeacher" required>' + opts + '</select></label><button type="submit" class="btn btn-red" id="rqSubmit">Send request</button><button type="button" class="btn btn-ghost" id="rqBack" style="margin-top:8px;width:100%;">Back</button></form>';
     }
     function resetFormHTML() {
       return '<form id="resetForm"><h3 class="form-h">Set a new password</h3>' + passwordFieldHTML("rsPassword", "New password", "Create a password") + passwordFieldHTML("rsPassword2", "Re-enter password", "Type it again") + '<button type="submit" class="btn btn-red" id="resetSubmit">Save new password</button></form>';
     }
     function signinFormHTML() {
-      return '<form id="signinForm">' + emailComposeFieldHTML("fIdentifier", "Email", "Email@gmail.com", state.identifier) + passwordFieldHTML("fPassword", "Password", "Enter your password", state.password) + (state.showForgot ? '<button type="button" class="link-btn forgot-link" id="forgotLink">Forgot password?</button>' : "") + '<button type="submit" class="btn btn-red" id="signinSubmit">' + I.login(15) + " Log in</button></form>";
+      return '<form id="signinForm">' + emailComposeFieldHTML("fIdentifier", "Email", "Email@gmail.com", state.identifier) + passwordFieldHTML("fPassword", "Password", "Enter your password", state.password) + '<div class="login-actions"><button type="submit" class="btn btn-red" id="signinSubmit">' + I.login(15) + " Log in</button>" + (state.showForgot ? '<button type="button" class="btn btn-red" id="forgotLink">Forgot Password?</button>' : "") + "</div></form>";
     }
     function registerFormHTML() {
       return '<form id="registerForm"><div class="field"><div class="field-label">Name</div><div class="name-row"><input class="input" id="rFirst" placeholder="First name" aria-label="First name" value="' + esc(state.rFirst) + '" maxlength="30" autocomplete="given-name" required><input class="input" id="rLast" placeholder="Last name" aria-label="Last name" value="' + esc(state.rLast) + '" maxlength="30" autocomplete="family-name" required></div></div>' + emailComposeFieldHTML("rEmail", "Email", "Email@gmail.com", state.rEmail) + '<label class="field"><div class="field-label">Program</div><select class="input" id="rProgram">' + D.PROGRAMS.map(function(p) {
@@ -1531,6 +1553,7 @@
             render({ type: "error", text: res.message });
             return;
           }
+          markActiveNow();
           var dest2 = res.user.role === "user" ? "pages/userpage.html" : res.user.role === "admin" ? "pages/adminpage.html" : "pages/superadminpage.html";
           window.location.href = dest2;
         });
@@ -1576,7 +1599,7 @@
       var requestForm = $("#requestForm");
       if (requestForm) {
         var grab = function() {
-          state.rq = { password: $("#rqPassword").value, studentNo: $("#rqStudentNo").value, fullName: $("#rqFullName").value, course: $("#rqCourse").value, teacher: $("#rqTeacher").value };
+          state.rq = { password: $("#rqPassword").value, studentNo: $("#rqStudentNo").value, first: $("#rqFirst").value, last: $("#rqLast").value, course: $("#rqCourse").value, teacher: $("#rqTeacher").value };
         };
         requestForm.addEventListener("submit", function(e) {
           e.preventDefault();
@@ -1587,13 +1610,13 @@
           var teacherName = (state.teachers || []).filter(function(t) {
             return t.id === state.rq.teacher;
           })[0];
-          D.sendPasswordRequest({ email: state.rqEmail, password: state.rq.password, studentNo: state.rq.studentNo, fullName: state.rq.fullName, course: state.rq.course, teacher: state.rq.teacher }).then(function(res) {
+          D.sendPasswordRequest({ email: state.rqEmail, password: state.rq.password, studentNo: state.rq.studentNo, fullName: (state.rq.first.trim() + " " + state.rq.last.trim()).replace(/\s+/g, " "), course: state.rq.course, teacher: state.rq.teacher }).then(function(res) {
             if (!res.ok) {
               render({ type: "error", text: res.message });
               return;
             }
             var uname = state.rqEmail.split("@")[0], when = D.fmtDateTime(new Date().toISOString());
-            state.rq = { studentNo: "", fullName: "", course: "", password: "", teacher: "" };
+            state.rq = { studentNo: "", first: "", last: "", course: "", password: "", teacher: "" };
             state.mode = "signin";
             render(null);
             var m = openModal('<div class="modal-overlay"><div class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><h3>' + I.circleCheck(17) + ' Request sent</h3></div><div class="modal-body form-body"><p style="margin:0 0 10px;">Your request was sent to <b>' + esc(teacherName ? teacherName.name : "your teacher") + "</b>. Please wait 2 to 3 days for it to be confirmed.</p><p style=\"margin:0 0 10px;\">If no email was sent to you after that, please go to <b>PUP Bataan, Mariveles</b> in person.</p><p class=\"auto-note\" style=\"margin:0;\">Thank you.<br><b>" + esc(uname) + "</b> request sent<br>Date: " + esc(when) + '</p></div><div class="modal-foot"><button type="button" class="btn btn-primary small" data-close>Close</button></div></div></div>');
@@ -1710,7 +1733,7 @@
       }
       return;
     }
-    render(null);
+    render(staleMsg);
   }
   function initUserPage() {
     var user = guardRole("user");
@@ -1799,6 +1822,7 @@
             render();
             return;
           }
+          var proceed = function() {
           delete state.uploadErrors[taskId];
           state.uploadingTask = taskId;
           state.uploadPhase = "Checking your file\u2026";
@@ -1824,6 +1848,18 @@
             });
           }).catch(function(e) {
             fail(e && e.message || "Couldn't check that file.");
+          });
+          };
+          if (check.kind !== "image") return proceed();
+          var what = taskId === "certification" ? "Certification Panel Examiners page" : "Frontpage of the book";
+          var cm = openModal('<div class="modal-overlay"><div class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><h3>' + I.alertTriangle(17) + ' Please confirm</h3></div><div class="modal-body form-body upload-warn"><p style="margin:0 0 10px;font-weight:600;color:var(--ink);">Are you sure this is the true ' + what + " that you are uploading?</p><p style=\"margin:0 0 6px;\">If you violate this or upload the wrong picture, you may face:</p><ol style=\"margin:0 0 10px;padding-left:20px;\"><li>Data Privacy Act of 2012 (Republic Act No. 10173)</li><li>Anti-Photo and Video Voyeurism Act of 2009 (Republic Act No. 9995)</li></ol><p style=\"margin:0 0 8px;\">Upload only the required pages of the Redbook. Any extra photos, unrelated pages or wrong files will be removed automatically.</p><p class=\"auto-note\" style=\"margin:0;\">You are responsible for making sure you do not accidentally upload sensitive personal details that are not required, to stay aligned with the Data Privacy Act.</p></div><div class=\"modal-foot split\"><button type=\"button\" class=\"btn btn-ghost small\" data-no>Close</button><button type=\"button\" class=\"btn btn-red small\" data-yes>Proceed to upload</button></div></div></div>");
+          cm.$("[data-no]").addEventListener("click", function() {
+            input.value = "";
+            cm.close();
+          });
+          cm.$("[data-yes]").addEventListener("click", function() {
+            cm.close();
+            proceed();
           });
         });
       });
@@ -2279,6 +2315,20 @@
   }
   var IDLE_MINUTES = { user: 90, admin: 30, superadmin: 30 };
   var ACTIVE_KEY = "wbtc-last-active";
+  function idleExpiredFor(role) {
+    try {
+      var t = Number(localStorage.getItem(ACTIVE_KEY)) || 0;
+      return t > 0 && Date.now() - t >= (IDLE_MINUTES[role] || 30) * 6e4;
+    } catch (e) {
+      return false;
+    }
+  }
+  function markActiveNow() {
+    try {
+      localStorage.setItem(ACTIVE_KEY, String(Date.now()));
+    } catch (e) {
+    }
+  }
   function startIdleTimeout(user) {
     var limit = (IDLE_MINUTES[user.role] || 30) * 6e4;
     var last = Date.now(), lastWrite = 0, timer = null, ended = false;
@@ -2303,7 +2353,9 @@
         store(now);
       }
     }
-    store(last);
+    var prevStamp = stored();
+    var wasExpired = prevStamp && Date.now() - prevStamp >= limit;
+    if (!wasExpired) store(last);
     ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "click", "wheel"].forEach(function(ev) {
       window.addEventListener(ev, touch, { passive: true, capture: true });
     });
@@ -2329,6 +2381,7 @@
       if (Date.now() - latest >= limit) expire();
     }
     timer = setInterval(check, 15e3);
+    if (wasExpired) expire();
     document.addEventListener("visibilitychange", function() {
       if (!document.hidden) check();
     });

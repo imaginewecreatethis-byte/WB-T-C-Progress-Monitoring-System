@@ -810,3 +810,11 @@ textarea.input { min-height: 120px; resize: vertical; font-family: inherit; line
 .req-check { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; }
 .req-check input { margin-top: 3px; accent-color: var(--red); }
 .gallery-card.clickable { cursor: pointer; }
+
+/* update 5.1 */
+.login-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.login-actions .btn { width: auto; margin: 0; }
+.consent-check svg { display: inline-block; vertical-align: -2px; }
+.tap-item { cursor: pointer; border-radius: 6px; }
+.tap-item:hover { background: var(--red-soft); }
+.upload-warn ol { margin: 0; }
