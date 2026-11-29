@@ -1338,12 +1338,9 @@
   function updateNotesHTML() {
     var releases = [
       { title: "Update 5.1 features (Nov. 30 2026)", items: [
-        ["Login", "Forgot Password now sits on the same row as Log in."],
         ["Files", "tap any file row in a Course Project card or a student table to view it."],
-        ["Pictures", "Frontpage Book and Certification ask for a confirmation before upload."],
-        ["Password", "the eye icon is now crossed out while the password is hidden."],
-        ["Teacher request", "Full name is now First name and Last name."],
-        ["Timeout", "the idle timeout keeps counting after the tab is closed."]
+        ["UI/UX", "Adjsuted and making it efficient"],
+        ["Timeout", "the idle timeout keeps counting after the tab is closed. have been double checked"]
       ] },
       { title: "Update 5 features (Nov. 25 2026)", items: [
         ["Forgot password", "new Send Teacher Request: pick a teacher and send your Student ID, full name, course and new password. The teacher checks your details and accepts it."],
