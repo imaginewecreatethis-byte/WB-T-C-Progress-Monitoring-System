@@ -5,6 +5,12 @@ BSIT, DIT, BSIE and BSBA. Students upload their files online, an Admin
 reviews them, and approved students can see and open the files their
 classmates submitted in the **same course**.
 
+## Update 5.1
+- Forgot Password beside Log in; tap-to-view on file rows; Name instead of Username in popups; hint texts removed from the password request review.
+- Frontpage Book / Certification: confirmation pop-up before upload, old size/blank checks removed (images still shrunk).
+- Idle timeout keeps counting while the tab is closed (checked on next open).
+- Teacher request: First name + Last name. Password eye icon is crossed out while hidden.
+
 ## Update 5
 - Forgot password: new Send Teacher Request: pick a teacher and send your Student ID, full name, course and new password. The teacher checks your details and accepts it.
 - Gallery: tap any card to see the file name, username, View file, Document Review, Download, date and progress.
