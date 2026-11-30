@@ -722,10 +722,9 @@
       { label: "One sheet per course (.xlsx)", hint: D.PROGRAMS.length + 1 + " tabs", icon: I.download(14), run: function() {
         downloadRecords("course", recs, shown, courseLabel, by);
       } }
-    ], "btn btn-green small", I.download(13) + ' <span class="btn-label">Download</span>', "Download records");
+    ], "btn btn-primary small", I.download(13) + ' <span class="btn-label">Download</span>', "Download records");
     return panelHTML({
       icon: "graduationCap",
-      iconAccent: "green",
       title: "Student Records",
       flush: true,
       extraHTML: dl + pillHTML(shown.length + " shown", "gray"),
@@ -809,8 +808,8 @@
       iconAccent: "red",
       title: "Password Requests",
       flush: true,
-      extraHTML: pendingList.length ? pillHTML(pendingList.length + " pending", "yellow") : "",
-      bodyHTML: zebraTableHTML(["Student", "Sent", "Status"], pendingList.map(row), "shieldCheck", "No pending requests.") + (recent.length ? '<div class="sub-head">Recent decisions</div>' + zebraTableHTML(["Student", "Decided", "Result"], recent.map(row), "shieldCheck", "") : "")
+      extraHTML: '<button type="button" class="btn btn-ghost small" data-recent-decisions>Recent Decisions</button>' + (pendingList.length ? pillHTML(pendingList.length + " pending", "yellow") : ""),
+      bodyHTML: zebraTableHTML(["Student", "Sent", "Status"], pendingList.map(row), "shieldCheck", "No pending requests.")
     });
   }
   function accountName(req) {
@@ -927,7 +926,7 @@
   function openFilePopup(hit, me, render) {
     var up = hit.upload, isImage = up.kind === "image";
     var m = openModal(
-      '<div class="modal-overlay"><div class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><h3>' + kindIcon(up.kind, 17) + ' File</h3><button type="button" class="modal-close" data-close aria-label="Close">' + I.x(18) + '</button></div><div class="modal-body form-body"><div class="pop-line"><span class="pop-key">File name:</span> <b class="pop-val">' + esc(up.name) + '</b></div><div class="pop-line"><span class="pop-key">Name:</span> <b class="pop-val">' + esc(hit.owner.name) + '</b> <span class="auto-note">' + esc(hit.task.title) + '</span></div><div class="pop-grid"><button type="button" class="btn btn-red small pop-wide" data-pop="view">' + I.eye(13) + ' View file</button><button type="button" class="btn btn-ghost small" data-pop="download">' + I.download(13) + " Download</button>" + (isImage ? '<button type="button" class="btn btn-ghost small" disabled title="Images have no document review">' + I.search(13) + " Documented Review</button>" : '<button type="button" class="btn btn-ghost small" data-pop="review">' + I.search(13) + " Documented Review</button>") + '' + (me.role === "user" ? "" : '<button type="button" class="btn btn-ghost small" data-pop="revise">' + I.send(13) + ' Revision notice</button><button type="button" class="btn btn-danger small" data-pop="delete">' + I.trash(13) + " Delete</button>") + "</div>" + (isImage ? "" : '<div class="pop-progress">' + progressHTML(up.progress) + "</div>") + '<div class="pop-line" style="margin-top:12px;"><span class="pop-key">Date:</span> <b class="pop-val">' + esc(D.fmtDateTime(up.date)) + '</b></div></div><div class="modal-foot"><button type="button" class="btn btn-primary small" data-close>Close</button></div></div></div>'
+      '<div class="modal-overlay"><div class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><h3>' + kindIcon(up.kind, 17) + ' File</h3><button type="button" class="modal-close" data-close aria-label="Close">' + I.x(18) + '</button></div><div class="modal-body form-body"><div class="pop-line"><span class="pop-key">File name:</span> <b class="pop-val">' + esc(up.name) + '</b></div><div class="pop-line"><span class="pop-key">Name:</span> <b class="pop-val">' + esc(hit.owner.name) + '</b> <span class="auto-note">' + esc(hit.task.title) + '</span></div><div class="pop-grid"><button type="button" class="btn btn-red small pop-wide" data-pop="view">' + I.eye(13) + ' View file</button><button type="button" class="btn btn-ghost small" data-pop="download">' + I.download(13) + " Download</button>" + (me.role === "user" ? isImage ? "" : '<button type="button" class="btn btn-ghost small" data-pop="review">' + I.search(13) + " Document review</button>" : '<button type="button" class="btn btn-ghost small" data-pop="approve">' + I.circleCheck(13) + ' Approve</button><button type="button" class="btn btn-ghost small" data-pop="reject">' + I.x(13) + " Not approve</button>") + '' + (me.role === "user" ? "" : '<button type="button" class="btn btn-ghost small" data-pop="revise">' + I.send(13) + ' Revision notice</button><button type="button" class="btn btn-danger small" data-pop="delete">' + I.trash(13) + " Delete</button>") + "</div>" + (isImage && me.role === "user" ? "" : '<div class="pop-progress">' + (up.progress === 100 && me.role !== "user" ? '<div class="pop-decision ok">Approved \u2014 100%</div>' : up.progress === 0 && me.role !== "user" ? '<div class="pop-decision no">Not approved \u2014 0%</div>' : isImage ? '<div class="pop-decision">Not reviewed yet</div>' : progressHTML(up.progress)) + "</div>") + '<div class="pop-line" style="margin-top:12px;"><span class="pop-key">Date:</span> <b class="pop-val">' + esc(D.fmtDateTime(up.date)) + '</b></div></div><div class="modal-foot"><button type="button" class="btn btn-primary small" data-close>Close</button></div></div></div>'
     );
     $all("[data-close]", m.el).forEach(function(b) {
       b.addEventListener("click", m.close);
@@ -940,7 +939,19 @@
         var what = b.dataset.pop;
         if (what === "view") openViewer(hit);
         else if (what === "download") downloadFile(up.id, up.name);
-        else if (what === "review") openReviewModal(hit, me.role === "user" && me.id !== hit.owner.id ? { progressOnly: true } : void 0);
+        else if (what === "approve" || what === "reject") {
+          b.disabled = true;
+          D.setFileScore(up.id, what === "approve" ? 100 : 0).then(function(r) {
+            if (r && r.ok === false) {
+              b.disabled = false;
+              alert(r.error || r.message || "Couldn't save the decision.");
+              return;
+            }
+            m.close();
+            if (what === "reject") openComposeModal({ me, mode: "revision", studentId: hit.owner.id, fileId: up.id, fileName: up.name }, render);
+            else render();
+          });
+        } else if (what === "review") openReviewModal(hit, me.role === "user" && me.id !== hit.owner.id ? { progressOnly: true } : void 0);
         else if (what === "revise") {
           m.close();
           openComposeModal({ me, mode: "revision", studentId: hit.owner.id, fileId: up.id, fileName: up.name }, render);
@@ -1354,6 +1365,21 @@
         if (hit) openReviewModal(hit, { progressOnly: true });
       });
     });
+    $all("[data-recent-decisions]", app).forEach(function(b) {
+      b.addEventListener("click", function() {
+        var done = D.getDB().requests.filter(function(r) {
+          return r.status !== "pending";
+        }).sort(function(a, b2) {
+          return new Date(b2.decided_at || b2.created_at) - new Date(a.decided_at || a.created_at);
+        }).slice(0, 10);
+        var m = openModal('<div class="modal-overlay"><div class="modal-card wide" role="dialog" aria-modal="true"><div class="modal-head"><h3>' + I.shieldCheck(17) + ' Recent Decisions</h3><button type="button" class="modal-close" data-close aria-label="Close">' + I.x(18) + '</button></div><div class="modal-body">' + (done.length ? done.map(function(r) {
+          return '<div class="del-item"><div><b>' + esc(r.full_name) + "</b> " + (r.status === "accepted" ? pillHTML("Accepted", "green") : pillHTML("Declined", "gray")) + '<div class="auto-note">' + esc(r.username) + " \xB7 " + esc(r.course) + (r.decided_by_name ? " \xB7 by " + esc(r.decided_by_name) : "") + " \xB7 " + esc(D.fmtDateTime(r.decided_at || r.created_at)) + "</div></div></div>";
+        }).join("") : '<div class="auto-note" style="padding:8px 0;">No decisions yet.</div>') + '</div><div class="modal-foot"><button type="button" class="btn btn-ghost small" data-close>Close</button></div></div></div>');
+        $all("[data-close]", m.el).forEach(function(x) {
+          x.addEventListener("click", m.close);
+        });
+      });
+    });
     $all("[data-review-req]", app).forEach(function(b) {
       b.addEventListener("click", function() {
         var req = D.getDB().requests.filter(function(r) {
@@ -1757,6 +1783,7 @@
       { title: "Update 5.1 features (Nov. 30 2026)", items: [
         ["Notifications", "filter boxes (All, Uploads, Registrations, Password requests), unread dot, Mark all read, uploads grouped per student, short times (2 hrs ago), tap a row to open the file or request, read notices older than 30 days are cleared."],
         ["Admin", "Student Records grid with course filter and Excel download (filtered, all courses, one sheet per course); progress bars, Needs Review / Approved / Pending status and Filed date in All Students; short intro for every section; recent accepted and declined password requests."],
+        ["Files", "Admin and Teacher can Approve (100%) or Not approve (0%) a file from its popup; Not approve opens the revision notice. Password Requests now has a Recent Decisions button."],
         ["Menus", "the (...) menu now holds delete and, on small screens, change course and file actions."],
         ["Manage Students", "progress bars, status (Needs review, Revision sent, Complete, No uploads), sort, course filter boxes, Show more, and delete moved into the more menu."],
         ["Login", "Forgot Password now sits on the same row as Log in."],

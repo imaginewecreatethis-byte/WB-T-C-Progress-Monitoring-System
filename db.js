@@ -543,6 +543,16 @@
       return fail(authMessage(e));
     }
   }
+  async function setFileScore(fileId, score) {
+    if (score !== 0 && score !== 100) return fail("Choose Approve or Not approve.");
+    try {
+      await rpc("set_file_score", { p_id: fileId, p_score: score });
+      await refresh();
+      return { ok: true };
+    } catch (e) {
+      return fail(authMessage(e));
+    }
+  }
   async function listTeachers() {
     try {
       var r = await client().rpc("available_teachers");
@@ -875,6 +885,7 @@
     setTaskUnlocked,
     addTag,
     setUserProgram,
+    setFileScore,
     uploadFile,
     removeSubmission,
     removeMine,

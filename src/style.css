@@ -885,15 +885,15 @@ textarea.input { min-height: 120px; resize: vertical; font-family: inherit; line
 .fa-more { display: none; }
 .rec-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .rec-grid { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 860px; }
-.rec-grid th { background: #1f7a3a; color: #fff; font: 700 10px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; text-align: left; padding: 0; border-right: 1px solid #2f8f4d; white-space: nowrap; position: sticky; top: 0; }
+.rec-grid th { background: var(--ink); color: #fff; font: 700 10px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; text-align: left; padding: 0; border-right: 1px solid #3a342c; white-space: nowrap; position: sticky; top: 0; }
 .rec-grid th.rn { padding: 10px 10px; text-align: center; }
 .rec-sort { background: none; border: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; padding: 10px 12px; cursor: pointer; width: 100%; text-align: left; }
-.rec-sort:hover { background: #17612e; }
+.rec-sort:hover { background: #2b2620; }
 .rec-grid td { padding: 8px 12px; border-bottom: 1px solid var(--border); border-right: 1px solid #f1ece1; white-space: nowrap; vertical-align: middle; }
 .rec-grid td.rn { text-align: center; color: var(--sub); background: var(--paper-soft); font-family: var(--font-mono); width: 38px; }
-.rec-grid tbody tr:nth-child(even) td:not(.rn) { background: #f7fbf8; }
-.rec-grid tbody tr:hover td:not(.rn) { background: #e3f4e8; }
-.rec-grid tfoot td { background: #e3f4e8; font-weight: 700; border-top: 2px solid #1f7a3a; }
+.rec-grid tbody tr:nth-child(even) td:not(.rn) { background: var(--paper-soft); }
+.rec-grid tbody tr:hover td:not(.rn) { background: var(--red-soft); }
+.rec-grid tfoot td { background: var(--paper-soft); font-weight: 700; border-top: 2px solid var(--ink); }
 .rec-grid .pc { display: inline-flex; align-items: center; gap: 6px; }
 .rec-grid .pg-track { width: 54px; min-width: 54px; flex: none; }
 .rec-grid .acct-link b { font-weight: 700; }
@@ -907,3 +907,9 @@ textarea.input { min-height: 120px; resize: vertical; font-family: inherit; line
   .fa-wide { display: none !important; }
   .fa-more { display: inline-flex; }
 }
+
+.tab-body > .panel + .panel, .tab-body > .greeting + .panel, .tab-body > .top-strip + .panel { margin-top: 22px; }
+.tab-body > .panel + .dash-grid, .tab-body > .dash-grid + .panel { margin-top: 22px; }
+.pop-decision { font-weight: 700; font-size: 13px; padding: 8px 12px; border-radius: 8px; background: var(--paper-soft); color: var(--sub); text-align: center; }
+.pop-decision.ok { background: var(--green-soft); color: var(--green); }
+.pop-decision.no { background: var(--red-soft); color: var(--red-dark); }
