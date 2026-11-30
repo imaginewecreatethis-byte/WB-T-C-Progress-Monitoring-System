@@ -278,7 +278,17 @@
     perms = perms || {};
     var id = esc(up.id || "");
     var isImage = up.kind === "image";
-    return '<div class="file-actions"><button type="button" class="file-view-btn" data-open-file="' + id + '" title="View file">' + I.eye(13) + '</button><button type="button" class="file-view-btn" data-download-file="' + id + '" title="Download">' + I.download(13) + "</button>" + (!isImage && (perms.staff || perms.own) ? '<button type="button" class="file-view-btn" data-review-file="' + id + '" title="Document review (progress, layout, grammar)">' + I.search(13) + "</button>" : "") + (!isImage && perms.student ? '<button type="button" class="file-view-btn" data-progress-file="' + id + '" title="View progress">' + I.search(13) + "</button>" : "") + (perms.staff ? '<button type="button" class="file-view-btn" data-revise-file="' + id + '" title="Send revision notice">' + I.send(13) + "</button>" : "") + (perms.staff ? '<button type="button" class="file-view-btn danger" data-delete-file="' + id + '" title="Delete file">' + I.trash(13) + "</button>" : "") + (perms.own ? '<button type="button" class="file-view-btn danger" data-remove-own="' + id + '" title="Remove file">' + I.trash(13) + "</button>" : "") + "</div>";
+    return '<div class="file-actions"><button type="button" class="file-view-btn" data-open-file="' + id + '" title="View file">' + I.eye(13) + '</button><button type="button" class="file-view-btn fa-wide" data-download-file="' + id + '" title="Download">' + I.download(13) + "</button>" + (!isImage && (perms.staff || perms.own) ? '<button type="button" class="file-view-btn fa-wide" data-review-file="' + id + '" title="Document review (progress, layout, grammar)">' + I.search(13) + "</button>" : "") + (!isImage && perms.student ? '<button type="button" class="file-view-btn fa-wide" data-progress-file="' + id + '" title="View progress">' + I.search(13) + "</button>" : "") + (perms.staff ? '<button type="button" class="file-view-btn fa-wide" data-revise-file="' + id + '" title="Send revision notice">' + I.send(13) + "</button>" : "") + (perms.staff ? '<button type="button" class="file-view-btn fa-wide danger" data-delete-file="' + id + '" title="Delete file">' + I.trash(13) + "</button>" : "") + (perms.own ? '<button type="button" class="file-view-btn fa-wide danger" data-remove-own="' + id + '" title="Remove file">' + I.trash(13) + "</button>" : "") + fileMenuHTML(up, perms, isImage) + "</div>";
+  }
+  function fileMenuHTML(up, perms, isImage) {
+    var id = up.id || "";
+    var items = [{ label: "Download", icon: I.download(14), run: clickOriginal("data-download-file", id) }];
+    if (!isImage && (perms.staff || perms.own)) items.push({ label: "Document review", icon: I.search(14), run: clickOriginal("data-review-file", id) });
+    if (!isImage && perms.student) items.push({ label: "View progress", icon: I.search(14), run: clickOriginal("data-progress-file", id) });
+    if (perms.staff) items.push({ label: "Send revision notice", icon: I.send(14), run: clickOriginal("data-revise-file", id) });
+    if (perms.staff) items.push({ label: "Delete file", icon: I.trash(14), danger: true, run: clickOriginal("data-delete-file", id) });
+    if (perms.own) items.push({ label: "Remove file", icon: I.trash(14), danger: true, run: clickOriginal("data-remove-own", id) });
+    return fmenuButton("file-" + id, items, "file-view-btn fa-more", null, "More file actions");
   }
   function fileListHTML(uploads, perms) {
     return uploads.length === 0 ? '<div style="font-size:11.5px;color:var(--sub);margin-top:6px;">No files submitted yet.</div>' : '<div style="margin-top:8px;">' + uploads.map(function(u) {
@@ -520,6 +530,221 @@
       return '<button type="button" class="chip-box' + (noteFilter === d[0] ? " on" : "") + '" data-note-filter="' + d[0] + '">' + d[1] + "<i>" + c + "</i></button>";
     }).join("") + (fresh ? '<button type="button" class="chip-box mark-read" data-note-markread>Mark all read</button>' : "") + "</div>";
   }
+  var fmenuReg = {};
+  var fmenuEl = null;
+  var fmenuKey = null;
+  var fmenuBound = false;
+  function dotsIcon(size) {
+    return '<svg width="' + (size || 16) + '" height="' + (size || 16) + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>';
+  }
+  function fmenuButton(key, items, cls, inner, label) {
+    fmenuReg[key] = items;
+    return '<button type="button" class="' + (cls || "btn btn-ghost small") + ' more-trigger" data-fmenu="' + esc(key) + '" aria-haspopup="menu" aria-expanded="false" title="' + esc(label || "More") + '" aria-label="' + esc(label || "More actions") + '">' + (inner || dotsIcon(16)) + "</button>";
+  }
+  function closeFMenu() {
+    if (fmenuEl) fmenuEl.remove();
+    fmenuEl = null;
+    fmenuKey = null;
+    $all("[data-fmenu][aria-expanded=true]").forEach(function(b) {
+      b.setAttribute("aria-expanded", "false");
+    });
+  }
+  function wireFMenus(root) {
+    closeFMenu();
+    $all("[data-fmenu]", root).forEach(function(b) {
+      b.addEventListener("click", function(e) {
+        e.stopPropagation();
+        if (fmenuEl && fmenuKey === b.dataset.fmenu) return closeFMenu();
+        closeFMenu();
+        var items = (fmenuReg[b.dataset.fmenu] || []).filter(function(it) {
+          return !it.when || it.when();
+        });
+        if (!items.length) return;
+        var m = document.createElement("div");
+        m.className = "fmenu";
+        m.setAttribute("role", "menu");
+        m.innerHTML = items.map(function(it, i) {
+          if (it.heading) return '<div class="fmenu-h">' + esc(it.heading) + "</div>";
+          return '<button type="button" role="menuitem" class="fmenu-item' + (it.danger ? " danger" : "") + (it.current ? " current" : "") + '" data-i="' + i + '">' + (it.icon || "") + "<span>" + esc(it.label) + "</span>" + (it.hint ? "<small>" + esc(it.hint) + "</small>" : "") + (it.current ? "<em>✓</em>" : "") + "</button>";
+        }).join("");
+        document.body.appendChild(m);
+        var r = b.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+        m.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + "px";
+        var top = r.bottom + 4;
+        if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4);
+        m.style.top = top + "px";
+        b.setAttribute("aria-expanded", "true");
+        $all("[data-i]", m).forEach(function(x) {
+          x.addEventListener("click", function(ev) {
+            ev.stopPropagation();
+            var it = items[+x.dataset.i];
+            closeFMenu();
+            if (it.run) it.run();
+          });
+        });
+        fmenuEl = m;
+        fmenuKey = b.dataset.fmenu;
+        var first = m.querySelector(".fmenu-item");
+        if (first) first.focus();
+      });
+    });
+    if (!fmenuBound) {
+      fmenuBound = true;
+      document.addEventListener("click", function(e) {
+        if (fmenuEl && !(e.target.closest && e.target.closest(".fmenu"))) closeFMenu();
+      });
+      document.addEventListener("keydown", function(e) {
+        if (e.key === "Escape") closeFMenu();
+      });
+      window.addEventListener("resize", closeFMenu);
+      window.addEventListener("scroll", closeFMenu, true);
+    }
+  }
+  function clickOriginal(attr, id) {
+    return function() {
+      var el = document.querySelector("[" + attr + '="' + id + '"]');
+      if (el) el.click();
+    };
+  }
+  function adminStatus(u, info) {
+    if (u.status === "pending") return { cls: "sent", label: "Pending" };
+    if (u.status !== "approved") return { cls: "none", label: String(u.status || "").charAt(0).toUpperCase() + String(u.status || "").slice(1) };
+    return info.files > 0 && info.last > info.lastRev ? { cls: "review", label: "Needs Review" } : { cls: "ok", label: "Approved" };
+  }
+  function taskProgress(u, id) {
+    var t = (u.tasks || []).filter(function(x) {
+      return x.id === id;
+    })[0];
+    var up = t && t.uploads[0];
+    return up && up.progress !== null && up.progress !== void 0 ? up.progress : null;
+  }
+  function pad2(n) {
+    return (n < 10 ? "0" : "") + n;
+  }
+  function ymd(ms) {
+    if (!ms) return "";
+    var d = new Date(ms);
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  }
+  function recordList(students, notes) {
+    return students.map(function(u) {
+      var info = studentInfo(u, notes);
+      var st = adminStatus(u, info);
+      return { id: u.id, name: u.name, course: u.program, email: u.email, status: st.label, cls: st.cls, capstone: taskProgress(u, "capstone"), thesis: taskProgress(u, "thesis"), files: info.files, last: info.last, filed: new Date(u.createdAt).getTime() || 0, info };
+    });
+  }
+  function avgOf(list, key) {
+    var v = list.map(function(r) {
+      return r[key];
+    }).filter(function(x) {
+      return x !== null;
+    });
+    return v.length ? Math.round(v.reduce(function(a, b) {
+      return a + b;
+    }, 0) / v.length) : null;
+  }
+  function sheetFor(name, label, list, by) {
+    var avgC = avgOf(list, "capstone"), avgT = avgOf(list, "thesis");
+    var nr = list.filter(function(r) {
+      return r.status === "Needs Review";
+    }).length;
+    return {
+      name,
+      title: "Student Progress Record \xB7 " + label + " \xB7 " + D.fmtDate(D.todayISO()) + " \xB7 Prepared by " + by,
+      columns: [{ h: "No.", w: 6, num: true }, { h: "Name", w: 28 }, { h: "Course", w: 10, center: true }, { h: "Email", w: 32 }, { h: "Status", w: 15, center: true }, { h: "Capstone %", w: 13, num: true }, { h: "Thesis %", w: 11, num: true }, { h: "Files", w: 8, num: true }, { h: "Last upload", w: 14, num: true }, { h: "Filed", w: 14, num: true }],
+      rows: list.map(function(r, i) {
+        return [i + 1, r.name, r.course, r.email, r.status, r.capstone, r.thesis, r.files, ymd(r.last), ymd(r.filed)];
+      }),
+      totals: ["", "Total: " + list.length + " student" + (list.length === 1 ? "" : "s"), "", "", nr + " needs review", avgC, avgT, list.reduce(function(n, r) {
+        return n + r.files;
+      }, 0), "", ""]
+    };
+  }
+  function downloadRecords(kind, all, shown, courseLabel, by) {
+    if (!window.XlsxLite) return;
+    var stamp = ymd(Date.now());
+    if (kind === "course") {
+      var sheets = [sheetFor("All", "All courses", all, by)].concat(D.PROGRAMS.map(function(pg) {
+        return sheetFor(pg, pg, all.filter(function(r) {
+          return r.course === pg;
+        }), by);
+      }));
+      return window.XlsxLite.download("student-progress-by-course-" + stamp + ".xlsx", sheets);
+    }
+    var list = kind === "all" ? all : shown;
+    var label = kind === "all" ? "All courses" : courseLabel;
+    window.XlsxLite.download("student-progress-" + (kind === "all" ? "all" : courseLabel.replace(/[^A-Za-z0-9]+/g, "-")) + "-" + stamp + ".xlsx", [sheetFor(kind === "all" ? "All" : courseLabel.slice(0, 31), label, list, by)]);
+  }
+  function recordsPanelHTML(recs, adminName, state) {
+    var q = state.rsearch.trim().toLowerCase();
+    var shown = recs.filter(function(r) {
+      return (!state.rcourse || r.course === state.rcourse) && (!state.rstatus || r.status === state.rstatus) && (!q || r.name.toLowerCase().indexOf(q) !== -1 || r.email.toLowerCase().indexOf(q) !== -1 || r.course.toLowerCase().indexOf(q) !== -1);
+    });
+    var key = state.rsort, dir = state.rdir;
+    shown = shown.slice().sort(function(a, b) {
+      var x = a[key], y = b[key];
+      if (typeof x === "string") return x.localeCompare(y) * dir;
+      return ((x === null ? -1 : x) - (y === null ? -1 : y)) * dir;
+    });
+    var chips = '<div class="chip-row"><button type="button" class="chip-box' + (state.rcourse ? "" : " on") + '" data-rec-course="">All<i>' + recs.length + "</i></button>" + D.PROGRAMS.map(function(pg) {
+      return '<button type="button" class="chip-box' + (state.rcourse === pg ? " on" : "") + '" data-rec-course="' + esc(pg) + '">' + esc(pg) + "<i>" + recs.filter(function(r) {
+        return r.course === pg;
+      }).length + "</i></button>";
+    }).join("") + '<span class="chip-spacer"></span><select class="course-select" id="recStatus" aria-label="Filter by status">' + [["", "Status: All"], ["Approved", "Status: Approved"], ["Pending", "Status: Pending"], ["Needs Review", "Status: Needs Review"]].map(function(o) {
+      return '<option value="' + o[0] + '"' + (state.rstatus === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
+    }).join("") + '</select><input class="input search-inline" id="recSearch" placeholder="Search name, email\u2026" value="' + esc(state.rsearch) + '"></div>';
+    var cols = [["#", null], ["Name", "name"], ["Course", "course"], ["Email", "email"], ["Status", "status"], ["Capstone", "capstone"], ["Thesis", "thesis"], ["Files", "files"], ["Last upload", "last"], ["Filed", "filed"]];
+    var head = "<tr>" + cols.map(function(c) {
+      return c[1] ? '<th><button type="button" class="rec-sort" data-rec-sort="' + c[1] + '">' + c[0] + (key === c[1] ? (dir > 0 ? " \u25B4" : " \u25BE") : "") + "</button></th>" : '<th class="rn">' + c[0] + "</th>";
+    }).join("") + "</tr>";
+    function bar(v) {
+      return v === null ? '<span class="auto-note">\u2014</span>' : '<span class="pc"><span class="pg-track"><i class="pg-fill ' + (v >= 100 ? "full" : "mid") + '" style="width:' + v + '%"></i></span>' + v + "%</span>";
+    }
+    var rows = shown.slice(0, state.rlimit).map(function(r, i) {
+      return '<tr><td class="rn">' + (i + 1) + '</td><td><button type="button" class="acct-link" data-acct="' + r.id + '"><b>' + esc(r.name) + "</b></button></td><td>" + esc(r.course) + "</td><td>" + esc(r.email) + '</td><td><span class="st-chip ' + r.cls + '">' + esc(r.status) + "</span></td><td>" + bar(r.capstone) + "</td><td>" + bar(r.thesis) + "</td><td>" + r.files + "</td><td>" + (r.last ? D.fmtDate(new Date(r.last).toISOString()) : "\u2014") + "</td><td>" + (r.filed ? D.fmtDate(new Date(r.filed).toISOString()) : "\u2014") + "</td></tr>";
+    }).join("");
+    var avgC = avgOf(shown, "capstone"), avgT = avgOf(shown, "thesis");
+    var nr = shown.filter(function(r) {
+      return r.status === "Needs Review";
+    }).length;
+    var foot = '<tr class="rec-total"><td class="rn"></td><td colspan="4">Total: ' + shown.length + " student" + (shown.length === 1 ? "" : "s") + (nr ? " \xB7 " + nr + " need review" : "") + "</td><td>" + (avgC === null ? "\u2014" : "Avg " + avgC + "%") + "</td><td>" + (avgT === null ? "\u2014" : "Avg " + avgT + "%") + "</td><td>" + shown.reduce(function(n, r) {
+      return n + r.files;
+    }, 0) + '</td><td colspan="2"></td></tr>';
+    var courseLabel = state.rcourse || "All courses";
+    var by = adminName;
+    var dl = fmenuButton("rec-dl", [
+      { label: "Download filtered (.xlsx)", hint: courseLabel + " \xB7 " + shown.length + " row" + (shown.length === 1 ? "" : "s"), icon: I.download(14), run: function() {
+        downloadRecords("filtered", recs, shown, courseLabel, by);
+      } },
+      { label: "Download all courses (.xlsx)", hint: recs.length + " row" + (recs.length === 1 ? "" : "s"), icon: I.download(14), run: function() {
+        downloadRecords("all", recs, shown, courseLabel, by);
+      } },
+      { label: "One sheet per course (.xlsx)", hint: D.PROGRAMS.length + 1 + " tabs", icon: I.download(14), run: function() {
+        downloadRecords("course", recs, shown, courseLabel, by);
+      } }
+    ], "btn btn-green small", I.download(13) + ' <span class="btn-label">Download</span>', "Download records");
+    return panelHTML({
+      icon: "graduationCap",
+      iconAccent: "green",
+      title: "Student Records",
+      flush: true,
+      extraHTML: dl + pillHTML(shown.length + " shown", "gray"),
+      bodyHTML: chips + '<div class="rec-wrap"><table class="rec-grid"><thead>' + head + "</thead><tbody>" + (rows || '<tr><td colspan="10" class="auto-note" style="padding:16px;text-align:center;">No students match.</td></tr>') + "</tbody><tfoot>" + foot + "</tfoot></table></div>" + (shown.length > state.rlimit ? '<button type="button" class="more-btn" data-rec-more>Show more (' + (shown.length - state.rlimit) + " remaining)</button>" : "")
+    });
+  }
+  function stuMenuItems(u, render) {
+    var small = function() {
+      return window.innerWidth < 700;
+    };
+    var items = [{ heading: "Change course", when: small }];
+    D.PROGRAMS.forEach(function(pg) {
+      items.push({ label: pg, current: u.program === pg, when: small, run: function() {
+        if (pg !== u.program) runAction(D.setUserProgram(u.id, pg), render);
+      } });
+    });
+    items.push({ label: "Delete student", icon: I.trash(14), danger: true, run: clickOriginal("data-delete-student", u.id) });
+    return items;
+  }
   function studentInfo(u, notes) {
     var files = 0, last = 0, mains = [], minProg = 101, lastRev = 0;
     u.tasks.forEach(function(t) {
@@ -548,6 +773,7 @@
     return {
       files,
       last,
+      lastRev,
       minProg: minProg > 100 ? 0 : minProg,
       cls: st[0],
       label: st[1],
@@ -562,24 +788,29 @@
   }
   function requestsPanelHTML(requests, teachers) {
     var list = requests.slice().sort(function(a, b) {
-      return (a.status === "pending" ? 0 : 1) - (b.status === "pending" ? 0 : 1) || new Date(b.created_at) - new Date(a.created_at);
+      return new Date(b.created_at) - new Date(a.created_at);
     });
-    var pending = list.filter(function(r) {
+    var pendingList = list.filter(function(r) {
       return r.status === "pending";
-    }).length;
-    var rows = list.map(function(r) {
+    });
+    var recent = list.filter(function(r) {
+      return r.status !== "pending";
+    }).sort(function(a, b) {
+      return new Date(b.decided_at || b.created_at) - new Date(a.decided_at || a.created_at);
+    }).slice(0, 5);
+    function row(r) {
       var t = (teachers || []).filter(function(x) {
         return x.id === r.teacher_id;
       })[0];
-      return ['<button type="button" class="acct-link" data-review-req="' + esc(r.id) + '" title="Tap to review"><b>' + esc(r.full_name) + '</b><span class="auto-note" style="display:block;">' + esc(r.username) + " \xB7 " + esc(r.course) + (t ? " \xB7 to " + esc(t.name) : "") + "</span></button>", esc(D.fmtDateTime(r.created_at)), r.status === "pending" ? pillHTML("Pending", "yellow") : r.status === "accepted" ? pillHTML("Accepted", "green") : pillHTML("Declined", "gray")];
-    });
+      return ['<button type="button" class="acct-link" data-review-req="' + esc(r.id) + '" title="Tap to review"><b>' + esc(r.full_name) + '</b><span class="auto-note" style="display:block;">' + esc(r.username) + " \xB7 " + esc(r.course) + (t ? " \xB7 to " + esc(t.name) : "") + "</span></button>", esc(D.fmtDateTime(r.decided_at && r.status !== "pending" ? r.decided_at : r.created_at)), r.status === "pending" ? pillHTML("Pending", "yellow") : r.status === "accepted" ? pillHTML("Accepted", "green") : pillHTML("Declined", "gray")];
+    }
     return panelHTML({
       icon: "shieldCheck",
       iconAccent: "red",
       title: "Password Requests",
       flush: true,
-      extraHTML: pending ? pillHTML(pending + " pending", "yellow") : "",
-      bodyHTML: zebraTableHTML(["Student", "Sent", "Status"], rows, "shieldCheck", "No password requests.")
+      extraHTML: pendingList.length ? pillHTML(pendingList.length + " pending", "yellow") : "",
+      bodyHTML: zebraTableHTML(["Student", "Sent", "Status"], pendingList.map(row), "shieldCheck", "No pending requests.") + (recent.length ? '<div class="sub-head">Recent decisions</div>' + zebraTableHTML(["Student", "Decided", "Result"], recent.map(row), "shieldCheck", "") : "")
     });
   }
   function accountName(req) {
@@ -1103,6 +1334,7 @@
     });
   }
   function wireCommon(app, ctx) {
+    wireFMenus(app);
     var me = ctx.me, render = ctx.render, staff = me.role !== "user";
     $all("[data-open-file]", app).forEach(function(b) {
       b.addEventListener("click", function() {
@@ -1524,6 +1756,8 @@
     var releases = [
       { title: "Update 5.1 features (Nov. 30 2026)", items: [
         ["Notifications", "filter boxes (All, Uploads, Registrations, Password requests), unread dot, Mark all read, uploads grouped per student, short times (2 hrs ago), tap a row to open the file or request, read notices older than 30 days are cleared."],
+        ["Admin", "Student Records grid with course filter and Excel download (filtered, all courses, one sheet per course); progress bars, Needs Review / Approved / Pending status and Filed date in All Students; short intro for every section; recent accepted and declined password requests."],
+        ["Menus", "the (...) menu now holds delete and, on small screens, change course and file actions."],
         ["Manage Students", "progress bars, status (Needs review, Revision sent, Complete, No uploads), sort, course filter boxes, Show more, and delete moved into the more menu."],
         ["Login", "Forgot Password now sits on the same row as Log in."],
         ["Files", "tap any file row in a Course Project card or a student table to view it."],
@@ -2159,12 +2393,12 @@
           var files = u.tasks.reduce(function(n, t) {
             return n + t.uploads.length;
           }, 0);
-          var bodyHTML = !isOpen ? "" : '<div class="stu-body"><div style="display:flex;justify-content:flex-end;margin-bottom:10px;">' + courseSelectHTML(u.id, u.program) + '</div><div style="display:flex;gap:6px;margin-bottom:4px;"><input class="input" style="width:100%;" placeholder="Add tag (e.g. Ready for Defense)" data-tag-input="' + u.id + '" value="' + esc(state.tagDraft[u.id] || "") + '" maxlength="40"><button class="btn btn-ghost small" data-add-tag="' + u.id + '">' + I.plus(13) + "</button></div>" + (state.tagErrors[u.id] ? '<div class="upload-error" style="margin-bottom:8px;">' + I.alertTriangle(12) + " " + esc(state.tagErrors[u.id]) + "</div>" : "") + '<div class="stu-table">' + zebraTableHTML(["Project", "Access", "Files"], taskRows, "graduationCap", "No course projects.") + "</div></div>";
+          var bodyHTML = !isOpen ? "" : '<div class="stu-body"><div class="stu-course-row" style="display:flex;justify-content:flex-end;margin-bottom:10px;">' + courseSelectHTML(u.id, u.program) + '</div><div style="display:flex;gap:6px;margin-bottom:4px;"><input class="input" style="width:100%;" placeholder="Add tag (e.g. Ready for Defense)" data-tag-input="' + u.id + '" value="' + esc(state.tagDraft[u.id] || "") + '" maxlength="40"><button class="btn btn-ghost small" data-add-tag="' + u.id + '">' + I.plus(13) + "</button></div>" + (state.tagErrors[u.id] ? '<div class="upload-error" style="margin-bottom:8px;">' + I.alertTriangle(12) + " " + esc(state.tagErrors[u.id]) + "</div>" : "") + '<div class="stu-table">' + zebraTableHTML(["Project", "Access", "Files"], taskRows, "graduationCap", "No course projects.") + "</div></div>";
           return '<div class="stu-row' + (isOpen ? " open" : "") + '"><div class="stu-head" data-toggle-student="' + u.id + '" role="button" tabindex="0" aria-expanded="' + isOpen + '"><span class="stu-avatar">' + I.circleUser(18) + '</span><div class="stu-main"><div class="stu-name">' + esc(u.name) + ' <span class="tag-chip">' + esc(u.program) + '</span> <span class="st-chip ' + info.cls + '">' + info.label + '</span></div><div class="stu-sub">' + esc(u.email) + " \xB7 " + info.lastText + " \xB7 " + files + " file" + (files === 1 ? "" : "s") + '</div><div class="stu-tags">' + u.tags.filter(function(t) {
             return t !== u.program;
           }).map(function(t) {
             return pillHTML(t, "gray");
-          }).join("") + '</div></div><div class="stu-prog">' + prog + '</div><div class="stu-actions"><button type="button" class="btn btn-red small" data-revise-student="' + u.id + '">' + I.send(12) + ' Revision</button><span class="stu-menu-wrap"><button type="button" class="btn btn-ghost small" data-stu-menu="' + u.id + '" title="More" aria-label="More actions">\u22EF</button>' + (state.menu === u.id ? '<div class="stu-menu"><button type="button" class="stu-menu-item" data-delete-student="' + u.id + '">' + I.trash(13) + " Delete student</button></div>" : "") + '</span></div><span class="stu-chev">' + I.chevronDown(16) + "</span></div>" + bodyHTML + "</div>";
+          }).join("") + '</div></div><div class="stu-prog">' + prog + '</div><div class="stu-actions"><button type="button" class="btn btn-red small" data-revise-student="' + u.id + '">' + I.send(12) + ' Revision</button>' + fmenuButton("stu-" + u.id, stuMenuItems(u, render), "btn btn-ghost small", null, "More actions") + '<button type="button" class="vh" data-delete-student="' + u.id + '" tabindex="-1" aria-hidden="true"></button></div><span class="stu-chev">' + I.chevronDown(16) + "</span></div>" + bodyHTML + "</div>";
         });
         var needCount = approved.filter(function(u) {
           return infoMap[u.id].needs;
@@ -2293,22 +2527,6 @@
           render();
         });
       });
-      $all("[data-stu-menu]").forEach(function(b) {
-        b.addEventListener("click", function(e) {
-          e.stopPropagation();
-          state.menu = state.menu === b.dataset.stuMenu ? null : b.dataset.stuMenu;
-          render();
-        });
-      });
-      if (!state.menuBound) {
-        state.menuBound = true;
-        document.addEventListener("click", function(e) {
-          if (state.menu && !(e.target.closest && e.target.closest(".stu-menu"))) {
-            state.menu = null;
-            render();
-          }
-        });
-      }
       var searchInput = $("#studentSearch");
       if (searchInput) {
         searchInput.addEventListener("input", function() {
@@ -2330,7 +2548,7 @@
     startIdleTimeout(user);
     var app = $("#app");
     app.innerHTML = skeletonDashboardHTML();
-    var state = { tab: "admins", openProg: null, openGrp: {}, folder: null, form: { name: "", email: "", password: "" }, msg: null, search: "", gallerySearch: "", galleryProgram: "", galleryType: "", tried: {} };
+    var state = { tab: "admins", course: "", sort: "review", limit: 25, rcourse: "", rsearch: "", rstatus: "", rsort: "name", rdir: 1, rlimit: 25, openProg: null, openGrp: {}, folder: null, form: { name: "", email: "", password: "" }, msg: null, search: "", gallerySearch: "", galleryProgram: "", galleryType: "", tried: {} };
     function render() {
       var db = D.getDB();
       var admins = db.users.filter(function(u) {
@@ -2367,11 +2585,18 @@
         { key: "gallery", label: "Gallery", icon: "gallery" },
         { key: "notifications", label: "Notifications", icon: "bell", badge: unseenCount(notifications) || null }
       ];
-      var greeting = greetingHTML("Welcome, " + firstName(user.name) + ".", "A system-wide view of teachers and student progress.") + statPanelHTML([
+      var statCards = statPanelHTML([
         { icon: "shieldCheck", num: activeAdmins.length, label: "ACTIVE TEACHERS", bg: "var(--red-soft)", fg: "var(--red)" },
         { icon: "graduationCap", num: students.length, label: "TOTAL STUDENTS", bg: "var(--yellow-soft)", fg: "var(--yellow-dark)" },
         { icon: "bell", num: pendingStudents.length, label: "PENDING REVIEW", bg: "var(--paper-soft)", fg: "var(--sub)" }
       ]);
+      var intro = {
+        admins: greetingHTML("Welcome, " + firstName(user.name) + ".", "In here you can create teacher accounts and change both Student and Teacher passwords."),
+        progress: greetingHTML("Student Progress", "This shows all the students and their progress.") + statCards,
+        gallery: greetingHTML("Gallery Sections", "These folders show student work and software copies."),
+        notifications: greetingHTML("Notifications", "This section shows revision notices, upload and registration notifications, and password requests that are pending or decided.")
+      };
+      var greeting = intro[state.tab] || "";
       var body = "";
       if (state.tab === "admins") {
         var adminRows = admins.map(function(a) {
@@ -2379,7 +2604,7 @@
             '<button type="button" class="acct-link" data-acct="' + a.id + '" title="Tap to view"><span style="font-weight:600;">' + esc(a.name) + '</span><span style="font-size:11px;color:var(--sub);display:block;">' + esc(a.email) + "</span></button>",
             '<span style="font-family:var(--font-mono);font-size:11.5px;color:var(--sub);">' + D.fmtDate(a.createdAt) + "</span>",
             statusPillHTML(a.status),
-            '<button class="btn small ' + (a.status === "active" ? "btn-danger" : "btn-ghost") + '" data-toggle-admin="' + a.id + "|" + (a.status === "active" ? "inactive" : "active") + '">' + (a.status === "active" ? I.shieldAlert(12) + " Deactivate" : I.shieldCheck(12) + " Reactivate") + '</button> <button type="button" class="btn btn-danger small" data-delete-teacher="' + a.id + '" title="Delete teacher" aria-label="Delete teacher">' + I.trash(13) + "</button>"
+            '<button class="btn small ' + (a.status === "active" ? "btn-danger" : "btn-ghost") + '" data-toggle-admin="' + a.id + "|" + (a.status === "active" ? "inactive" : "active") + '">' + (a.status === "active" ? I.shieldAlert(12) + " Deactivate" : I.shieldCheck(12) + " Reactivate") + '</button> ' + fmenuButton("tch-" + a.id, [{ label: "Delete teacher", icon: I.trash(14), danger: true, run: clickOriginal("data-delete-teacher", a.id) }], "btn btn-ghost small", null, "More actions") + '<button type="button" class="vh" data-delete-teacher="' + a.id + '" tabindex="-1" aria-hidden="true"></button>'
           ];
         });
         var addAdminBody = (state.msg ? '<div class="msg ' + state.msg.type + '">' + esc(state.msg.text) + "</div>" : "") + '<form id="addAdminForm"><label class="field"><div class="field-label">Full Name</div><input class="input" id="saName" value="' + esc(state.form.name) + '" maxlength="60"></label>' + emailComposeFieldHTML("saEmail", "Email", "Email@gmail.com", state.form.email) + passwordFieldHTML("saPassword", "Enter Password", "Create a password", state.form.password) + captchaHTML("saCaptcha") + '<button type="submit" class="btn btn-red">' + I.plus(14) + " Add Teacher</button></form>";
@@ -2407,26 +2632,41 @@
           }).join("") + "</div>"
         });
       } else if (state.tab === "progress") {
-        var progressRows = studentsFiltered.map(function(s) {
-          var uploadCount = s.tasks.reduce(function(n, t) {
-            return n + t.uploads.length;
-          }, 0);
+        var notesAll = db.notifications;
+        var recs = recordList(students, notesAll);
+        var recMap = {};
+        recs.forEach(function(r) {
+          recMap[r.id] = r;
+        });
+        var sortedStudents = studentsFiltered.filter(function(x) {
+          return !state.course || x.program === state.course;
+        }).slice().sort(function(x, y) {
+          var a = recMap[x.id], b = recMap[y.id];
+          if (state.sort === "name") return x.name.localeCompare(y.name);
+          if (state.sort === "newest") return new Date(y.createdAt) - new Date(x.createdAt);
+          if (state.sort === "lowest") return a.info.minProg - b.info.minProg;
+          return (b.status === "Needs Review" ? 1 : 0) - (a.status === "Needs Review" ? 1 : 0) || b.last - a.last;
+        });
+        var progressRows = sortedStudents.slice(0, state.limit).map(function(s) {
+          var r = recMap[s.id];
           return [
-            '<button type="button" class="acct-link" data-acct="' + s.id + '" title="Tap to view"><b>' + esc(s.name) + "</b></button>",
-            esc(s.program),
-            statusPillHTML(s.status),
+            '<button type="button" class="acct-link" data-acct="' + s.id + '" title="Tap to view"><b>' + esc(s.name) + '</b> <span class="tag-chip">' + esc(s.program) + '</span><span class="auto-note" style="display:block;">' + esc(r.info.lastText) + " \xB7 " + r.files + " file" + (r.files === 1 ? "" : "s") + "</span></button>",
+            '<span class="st-chip ' + r.cls + '">' + esc(r.status) + "</span>",
             '<span style="font-family:var(--font-mono);font-size:11.5px;color:var(--sub);">' + D.fmtDate(s.createdAt) + "</span>",
-            String(uploadCount),
-            s.tasks.filter(function(t) {
+            '<div class="stu-prog">' + s.tasks.filter(function(t) {
               return !t.imageOnly;
-            }).map(function(t) {
-              var up = t.uploads[0];
-              return '<div style="font-size:11.5px;white-space:nowrap;">' + esc(t.title) + ": " + (up ? up.progress === null ? "not scored" : up.progress + "%" + (up.progress >= 100 ? " \u2713 completed" : "") : "\u2014") + "</div>";
-            }).join(""),
-            '<div style="display:flex;gap:6px;align-items:center;">' + (s.status === "approved" ? '<button type="button" class="btn btn-red small" data-revise-student="' + s.id + '">' + I.send(12) + " Revision</button>" : "") + '<button type="button" class="btn btn-danger small" data-delete-student="' + s.id + '" title="Delete student" aria-label="Delete student">' + I.trash(13) + "</button></div>"
+            }).map(progBarHTML).join("") + "</div>",
+            '<div style="display:flex;gap:6px;align-items:center;justify-content:flex-end;">' + (s.status === "approved" ? '<button type="button" class="btn btn-red small" data-revise-student="' + s.id + '">' + I.send(12) + " Revision</button>" : "") + fmenuButton("adm-" + s.id, [{ label: "Delete student", icon: I.trash(14), danger: true, run: clickOriginal("data-delete-student", s.id) }], "btn btn-ghost small", null, "More actions") + '<button type="button" class="vh" data-delete-student="' + s.id + '" tabindex="-1" aria-hidden="true"></button></div>'
           ];
         });
-        var PROG_ICON = { BSIT: "\uD83D\uDDA5\uFE0F", DIT: "\uD83D\uDDA8\uFE0F", BSIE: "\u2699\uFE0F", BSBA: "\uD83D\uDC5C" };
+        var admChips = '<div class="chip-row"><button type="button" class="chip-box' + (state.course ? "" : " on") + '" data-adm-course="">All<i>' + students.length + "</i></button>" + D.PROGRAMS.map(function(pg) {
+          return '<button type="button" class="chip-box' + (state.course === pg ? " on" : "") + '" data-adm-course="' + esc(pg) + '">' + esc(pg) + "<i>" + students.filter(function(x) {
+            return x.program === pg;
+          }).length + "</i></button>";
+        }).join("") + '<span class="chip-spacer"></span><select class="course-select" id="admSort" aria-label="Sort students">' + [["review", "Sort: Needs review"], ["newest", "Sort: Newest"], ["name", "Sort: Name"], ["lowest", "Sort: Lowest progress"]].map(function(o) {
+          return '<option value="' + o[0] + '"' + (state.sort === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
+        }).join("") + "</select></div>";
+        var admMore = sortedStudents.length > state.limit ? '<button type="button" class="more-btn" data-adm-more>Show more (' + (sortedStudents.length - state.limit) + " remaining)</button>" : "";
         body = greeting + panelHTML({
           icon: "graduationCap",
           title: "Student Progress",
@@ -2438,7 +2678,7 @@
             }).sort(function(x, y) {
               return x.name.localeCompare(y.name);
             });
-            return '<div class="prog' + (open ? " open" : "") + '"><button type="button" class="prog-row" data-prog-toggle="' + row.program + '"><span class="prog-name">' + row.program + ' <span class="prog-ico" aria-hidden="true">' + PROG_ICON[row.program] + '</span></span><span class="prog-appr">' + row.approved + ' Approved</span><span class="prog-total">Total ' + row.approved + "/" + row.count + '</span><span class="stu-chev">' + I.chevronDown(16) + "</span></button>" + (open ? '<div class="grp-body">' + (list.length ? list.map(function(x) {
+            return '<div class="prog' + (open ? " open" : "") + '"><button type="button" class="prog-row" data-prog-toggle="' + row.program + '"><span class="prog-name">' + row.program + '</span><span class="prog-appr">' + row.approved + ' Approved</span><span class="prog-total">Total ' + row.approved + "/" + row.count + '</span><span class="stu-chev">' + I.chevronDown(16) + "</span></button>" + (open ? '<div class="grp-body">' + (list.length ? list.map(function(x) {
               return '<button type="button" class="acct-row" data-acct="' + x.id + '"><span><b>' + esc(x.name) + '</b><span class="auto-note" style="display:block;">' + esc(usernameOf(x)) + "</span></span>" + statusPillHTML(x.status) + "</button>";
             }).join("") : '<div class="auto-note" style="padding:10px 14px;">No students in ' + row.program + " yet.</div>") + "</div>" : "") + "</div>";
           }).join("") + "</div>"
@@ -2447,8 +2687,8 @@
           title: "All Students",
           flush: true,
           extraHTML: '<button type="button" class="btn btn-red small" data-release-clearance title="Release Clearance" aria-label="Release Clearance">' + I.circleCheck(13) + ' <span class="btn-label">Release Clearance</span></button><button type="button" class="btn btn-ghost small" data-view-deleted title="Recently deleted" aria-label="Recently deleted">' + I.trash(13) + '</button><input class="input search-inline" id="progressSearch" placeholder="Search by name or program\u2026" value="' + esc(state.search) + '">',
-          bodyHTML: zebraTableHTML(["Name", "Program", "Status", "Filed", "Uploads", "Progress", ""], progressRows, "graduationCap", "No student accounts yet.")
-        });
+          bodyHTML: admChips + zebraTableHTML(["Name", "Status", "Filed", "Progress", ""], progressRows, "graduationCap", "No student accounts yet.") + admMore
+        }) + recordsPanelHTML(recs, user.name, state);
       } else if (state.tab === "gallery") {
         var galleryEntries = filterGalleryEntries(collectGalleryEntries(db), state);
         body = greeting + panelHTML({
@@ -2481,6 +2721,67 @@
             return x.id === b.dataset.acct;
           })[0];
           if (who) openAccountModal(who, render);
+        });
+      });
+      $all("[data-adm-course]").forEach(function(b) {
+        b.addEventListener("click", function() {
+          state.course = b.dataset.admCourse;
+          state.limit = 25;
+          render();
+        });
+      });
+      var admSortEl = $("#admSort");
+      if (admSortEl) admSortEl.addEventListener("change", function() {
+        state.sort = admSortEl.value;
+        render();
+      });
+      $all("[data-adm-more]").forEach(function(b) {
+        b.addEventListener("click", function() {
+          state.limit += 25;
+          render();
+        });
+      });
+      $all("[data-rec-course]").forEach(function(b) {
+        b.addEventListener("click", function() {
+          state.rcourse = b.dataset.recCourse;
+          state.rlimit = 25;
+          render();
+        });
+      });
+      var recStatusEl = $("#recStatus");
+      if (recStatusEl) recStatusEl.addEventListener("change", function() {
+        state.rstatus = recStatusEl.value;
+        state.rlimit = 25;
+        render();
+      });
+      var recSearchEl = $("#recSearch");
+      if (recSearchEl) {
+        recSearchEl.addEventListener("input", function() {
+          state.rsearch = recSearchEl.value;
+          state.rlimit = 25;
+          render();
+        });
+        if (state.rsearch) {
+          var rv = recSearchEl.value;
+          recSearchEl.focus();
+          recSearchEl.setSelectionRange(rv.length, rv.length);
+        }
+      }
+      $all("[data-rec-sort]").forEach(function(b) {
+        b.addEventListener("click", function() {
+          var k = b.dataset.recSort;
+          if (state.rsort === k) state.rdir = -state.rdir;
+          else {
+            state.rsort = k;
+            state.rdir = 1;
+          }
+          render();
+        });
+      });
+      $all("[data-rec-more]").forEach(function(b) {
+        b.addEventListener("click", function() {
+          state.rlimit += 25;
+          render();
         });
       });
       $all("[data-prog-toggle]").forEach(function(b) {
