@@ -1784,6 +1784,7 @@
         ["Notifications", "filter boxes (All, Uploads, Registrations, Password requests), unread dot, Mark all read, uploads grouped per student, short times (2 hrs ago), tap a row to open the file or request, read notices older than 30 days are cleared."],
         ["Admin", "Student Records grid with course filter and Excel download (filtered, all courses, one sheet per course); progress bars, Needs Review / Approved / Pending status and Filed date in All Students; short intro for every section; recent accepted and declined password requests."],
         ["Files", "Admin and Teacher can Approve (100%) or Not approve (0%) a file from its popup; Not approve opens the revision notice. Password Requests now has a Recent Decisions button."],
+        ["System update", "the Admin can announce an update: everyone sees a countdown (60 seconds, 2 or 5 minutes) and is logged out automatically; uploads in progress are allowed to finish."],
         ["Menus", "the (...) menu now holds delete and, on small screens, change course and file actions."],
         ["Manage Students", "progress bars, status (Needs review, Revision sent, Complete, No uploads), sort, course filter boxes, Show more, and delete moved into the more menu."],
         ["Login", "Forgot Password now sits on the same row as Log in."],
@@ -1850,6 +1851,13 @@
       });
       already = null;
       staleMsg = { type: "error", text: "You were logged out because there was no activity for too long. Please log in again." };
+    }
+    try {
+      if (!staleMsg && sessionStorage.getItem("wbtc-update-msg")) {
+        sessionStorage.removeItem("wbtc-update-msg");
+        staleMsg = { type: "success", text: "The system was updated. Please log in again." };
+      }
+    } catch (e) {
     }
     if (already) {
       var dest = already.role === "user" ? "pages/userpage.html" : already.role === "admin" ? "pages/adminpage.html" : "pages/superadminpage.html";
@@ -2273,10 +2281,12 @@
           var proceed = function() {
           delete state.uploadErrors[taskId];
           state.uploadingTask = taskId;
+          window.__wbtcUploading = true;
           state.uploadPhase = "Checking your file\u2026";
           render();
           var fail = function(msg) {
             state.uploadingTask = null;
+            window.__wbtcUploading = false;
             state.uploadErrors[taskId] = msg;
             render();
           };
@@ -2290,6 +2300,8 @@
               render();
               return D.uploadFile(user.id, taskId, upFile, analysis).then(function(res) {
                 state.uploadingTask = null;
+                window.__wbtcUploading = false;
+            window.__wbtcUploading = false;
                 if (!res.ok) state.uploadErrors[taskId] = res.message;
                 render();
               });
@@ -2657,6 +2669,10 @@
               return '<button type="button" class="acct-row" data-acct="' + x.id + '"><span><b>' + esc(x.name) + '</b><span class="auto-note" style="display:block;">' + esc(usernameOf(x)) + "</span></span>" + statusPillHTML(x.status) + "</button>";
             }).join("") : '<div class="auto-note" style="padding:10px 14px;">No students in ' + pg + " yet.</div>") + "</div>" : "") + "</div>";
           }).join("") + "</div>"
+        }) + panelHTML({
+          icon: "clock",
+          title: "System Update",
+          bodyHTML: '<p class="auto-note" style="margin:0 0 10px;">Warn everyone who is logged in, then log them out after a countdown. Use it after you upload a new version.</p><div class="update-form"><select class="course-select" id="updSeconds" aria-label="Countdown"><option value="60">60 seconds</option><option value="120">2 minutes</option><option value="300">5 minutes</option></select><input class="input" id="updText" maxlength="200" placeholder="Message (optional), e.g. New update. Please save your work."><button type="button" class="btn btn-red small" id="updAnnounce">Announce update</button></div><div id="updInfo" class="auto-note" style="margin-top:8px;"></div>'
         });
       } else if (state.tab === "progress") {
         var notesAll = db.notifications;
@@ -2740,6 +2756,27 @@
         var el = $("#" + f[0]);
         if (el) el.addEventListener("input", function() {
           state.form[f[1]] = el.value;
+        });
+      });
+      var updBtn = $("#updAnnounce");
+      if (updBtn) updBtn.addEventListener("click", function() {
+        var secs = Number($("#updSeconds").value), text = $("#updText").value.trim();
+        var m = openModal('<div class="modal-overlay"><div class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><h3>' + I.clock(17) + ' Announce update?</h3><button type="button" class="modal-close" data-close aria-label="Close">' + I.x(18) + '</button></div><div class="modal-body"><p>Everyone who is logged in will see a countdown and be logged out in <b>' + (secs >= 120 ? secs / 60 + " minutes" : secs + " seconds") + "</b>, including you. Continue?</p></div>" + '<div class="modal-foot"><button type="button" class="btn btn-ghost small" data-close>Cancel</button><button type="button" class="btn btn-red small" id="updGo">Announce</button></div></div></div>');
+        $all("[data-close]", m.el).forEach(function(x) {
+          x.addEventListener("click", m.close);
+        });
+        m.$("#updGo").addEventListener("click", function() {
+          m.$("#updGo").disabled = true;
+          D.announceUpdate(secs, text).then(function(r) {
+            m.close();
+            var info = $("#updInfo");
+            if (r && r.ok === false) {
+              if (info) info.textContent = r.message || "Couldn't announce the update. Did you run 9-update.sql?";
+              return;
+            }
+            if (info) info.textContent = "Announced. Everyone will be logged out in about " + (secs >= 120 ? secs / 60 + " minutes." : secs + " seconds.");
+            if (window.__wbtcPollNotice) window.__wbtcPollNotice();
+          });
         });
       });
       $all("[data-acct]").forEach(function(b) {
@@ -2897,13 +2934,95 @@
       return false;
     }
   }
+  var LOGIN_KEY = "wbtc-login-at";
+  var latestNotice = null;
+  function loginStamp() {
+    try {
+      return Number(localStorage.getItem(LOGIN_KEY)) || 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+  function updateForceLogout() {
+    try {
+      sessionStorage.setItem("wbtc-update-msg", "1");
+    } catch (e) {
+    }
+    D.logout().then(null, function() {
+    }).then(function() {
+      window.location.href = pathToRoot() + "index.html";
+    });
+  }
+  function watchUpdateNotice(user) {
+    var modal = null, ended = false, lastFetch = 0, fetching = false;
+    function closeModal() {
+      if (modal) modal.close();
+      modal = null;
+    }
+    function poll() {
+      if (fetching || ended) return;
+      fetching = true;
+      lastFetch = Date.now();
+      D.fetchNotice().then(function(n) {
+        latestNotice = n;
+        fetching = false;
+        tick();
+      }, function() {
+        fetching = false;
+      });
+    }
+    window.__wbtcPollNotice = poll;
+    function tick() {
+      if (ended) return;
+      var n = latestNotice;
+      if (!n || !n.logoutAt) return closeModal();
+      var now = Date.now() + n.offset;
+      var mine = loginStamp() + n.offset;
+      if (mine >= n.logoutAt) return closeModal();
+      var left = Math.ceil((n.logoutAt - Date.now()) / 1e3);
+      if (left <= 0) {
+        if (window.__wbtcUploading) {
+          if (modal) modal.$("#updCount").textContent = "0";
+          return;
+        }
+        ended = true;
+        return updateForceLogout();
+      }
+      if (!modal) {
+        modal = openModal('<div class="modal-overlay"><div class="modal-card" role="alertdialog" aria-modal="true"><div class="modal-head"><h3>' + I.clock(17) + ' System update</h3></div><div class="modal-body"><p id="updMsg"></p><div class="update-count"><span id="updCount">' + left + '</span><small>seconds left</small></div><p>Please finish what you are doing. You will be logged out automatically, then you can log in again.</p></div><div class="modal-foot">' + (user.role === "superadmin" ? '<button type="button" class="btn btn-ghost small" id="updCancel">Cancel announcement</button>' : "") + '<button type="button" class="btn btn-primary small" id="updNow">Log out now</button></div></div></div>');
+        modal.$("#updMsg").textContent = n.message || "The system was updated.";
+        modal.$("#updNow").addEventListener("click", function() {
+          if (window.__wbtcUploading && !confirm("An upload is still in progress. Log out anyway?")) return;
+          ended = true;
+          updateForceLogout();
+        });
+        var cb = modal.$("#updCancel");
+        if (cb) cb.addEventListener("click", function() {
+          cb.disabled = true;
+          D.cancelAnnouncement().then(function() {
+            latestNotice = null;
+            closeModal();
+          });
+        });
+      } else {
+        modal.$("#updCount").textContent = String(left);
+      }
+    }
+    poll();
+    setInterval(function() {
+      if (Date.now() - lastFetch >= (latestNotice && latestNotice.logoutAt && latestNotice.logoutAt > Date.now() ? 5e3 : 15e3)) poll();
+      tick();
+    }, 1e3);
+  }
   function markActiveNow() {
     try {
+      localStorage.setItem(LOGIN_KEY, String(Date.now()));
       localStorage.setItem(ACTIVE_KEY, String(Date.now()));
     } catch (e) {
     }
   }
   function startIdleTimeout(user) {
+    watchUpdateNotice(user);
     var limit = (IDLE_MINUTES[user.role] || 30) * 6e4;
     var last = Date.now(), lastWrite = 0, timer = null, ended = false;
     function store(v) {

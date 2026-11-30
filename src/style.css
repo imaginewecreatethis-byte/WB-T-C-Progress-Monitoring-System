@@ -913,3 +913,8 @@ textarea.input { min-height: 120px; resize: vertical; font-family: inherit; line
 .pop-decision { font-weight: 700; font-size: 13px; padding: 8px 12px; border-radius: 8px; background: var(--paper-soft); color: var(--sub); text-align: center; }
 .pop-decision.ok { background: var(--green-soft); color: var(--green); }
 .pop-decision.no { background: var(--red-soft); color: var(--red-dark); }
+.update-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.update-form .input { flex: 1 1 260px; }
+.update-count { text-align: center; margin: 12px 0; }
+.update-count span { display: block; font-size: 44px; font-weight: 700; line-height: 1; font-family: var(--font-mono); color: var(--red); }
+.update-count small { color: var(--sub); font-family: var(--font-mono); letter-spacing: .1em; text-transform: uppercase; font-size: 10.5px; }

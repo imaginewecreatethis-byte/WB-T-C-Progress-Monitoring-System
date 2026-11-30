@@ -553,6 +553,37 @@
       return fail(authMessage(e));
     }
   }
+  async function fetchNotice() {
+    try {
+      var r = await client().rpc("get_system_notice");
+      var row = !r.error && r.data && (Array.isArray(r.data) ? r.data[0] : r.data);
+      if (!row) return null;
+      var offset = new Date(row.server_now).getTime() - Date.now();
+      return {
+        message: row.message || "",
+        logoutAt: row.logout_at ? new Date(row.logout_at).getTime() - offset : null,
+        offset
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+  async function announceUpdate(seconds, message) {
+    try {
+      await rpc("announce_update", { p_seconds: seconds, p_message: message || "" });
+      return { ok: true };
+    } catch (e) {
+      return fail(authMessage(e));
+    }
+  }
+  async function cancelAnnouncement() {
+    try {
+      await rpc("cancel_update_announcement");
+      return { ok: true };
+    } catch (e) {
+      return fail(authMessage(e));
+    }
+  }
   async function listTeachers() {
     try {
       var r = await client().rpc("available_teachers");
@@ -886,6 +917,9 @@
     addTag,
     setUserProgram,
     setFileScore,
+    fetchNotice,
+    announceUpdate,
+    cancelAnnouncement,
     uploadFile,
     removeSubmission,
     removeMine,
