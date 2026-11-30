@@ -818,3 +818,49 @@ textarea.input { min-height: 120px; resize: vertical; font-family: inherit; line
 .tap-item { cursor: pointer; border-radius: 6px; }
 .tap-item:hover { background: var(--red-soft); }
 .upload-warn ol { margin: 0; }
+
+/* update 5.1 notifications + students */
+.chip-row { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 14px; }
+.chip-box { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1.5px solid var(--border); border-radius: 6px; background: #fff; color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; }
+.chip-box i { font-style: normal; opacity: .6; font-size: 11.5px; }
+.chip-box:hover { background: var(--paper-soft); }
+.chip-box.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.panel-body.flush .chip-row { border-bottom: 1px solid var(--border); }
+.notif-event .note-text { display: flex; flex-direction: column; min-width: 0; }
+.notif-event .note-sub { font-weight: 400; color: var(--sub); font-size: 11.5px; margin-top: 2px; }
+.notif-event.read { color: var(--sub); }
+.unread-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); flex: none; margin-top: 5px; }
+.unread-dot.off { background: transparent; }
+.note-open { background: none; border: 0; padding: 0; font: inherit; color: inherit; font-weight: inherit; text-align: left; cursor: pointer; }
+.note-open:hover { text-decoration: underline; }
+.note-when { font-family: var(--font-mono); font-size: 11px; color: var(--sub); white-space: nowrap; }
+.note-foot { text-align: center; font-size: 11.5px; color: var(--sub); padding: 10px; border-top: 1px solid var(--border); }
+.stu-head-line { font-size: 13px; color: var(--sub); margin-bottom: 10px; }
+.stu-head-line b { color: var(--ink); }
+.stu-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.stu-toolbar .search-box { margin-bottom: 0; flex: 1 1 240px; max-width: 360px; }
+.stu-toolbar .course-select { min-width: 190px; }
+.stu-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stu-name .tag-chip { font-weight: 400; }
+.st-chip { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
+.st-chip.review { background: var(--red-soft); color: var(--red-dark); }
+.st-chip.ok { background: var(--green-soft); color: var(--green); }
+.st-chip.sent { background: var(--yellow-soft); color: var(--yellow-dark); }
+.st-chip.none { background: var(--paper-soft); color: var(--sub); }
+.stu-tags:empty { display: none; }
+.stu-prog { display: flex; flex-direction: column; gap: 4px; min-width: 220px; }
+.pg-line { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--sub); }
+.pg-name { width: 56px; }
+.pg-track { flex: 1; height: 6px; background: var(--paper-soft); border-radius: 9px; overflow: hidden; min-width: 80px; border: 1px solid var(--border); }
+.pg-fill { display: block; height: 100%; background: transparent; }
+.pg-fill.mid { background: #e0a100; }
+.pg-fill.full { background: #1f9d4d; }
+.pg-line b { width: 34px; text-align: right; color: var(--ink); }
+.stu-menu-wrap { position: relative; }
+.stu-menu { position: absolute; right: 0; top: calc(100% + 4px); background: #fff; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.12); z-index: 20; min-width: 160px; padding: 4px; }
+.stu-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; background: none; color: var(--red-dark); font: inherit; font-size: 13px; cursor: pointer; border-radius: 6px; }
+.stu-menu-item:hover { background: var(--red-soft); }
+.more-btn { display: block; width: 100%; margin-top: 10px; padding: 10px; border: 1px dashed var(--border); border-radius: 8px; background: transparent; color: var(--sub); font: inherit; font-size: 12.5px; cursor: pointer; }
+.more-btn:hover { background: var(--paper-soft); }
+.notif-event svg { flex: none; }
+.chip-box.mark-read { margin-left: auto; border-style: dashed; color: var(--sub); }

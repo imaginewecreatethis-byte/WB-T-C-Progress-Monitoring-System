@@ -415,15 +415,150 @@
     }).length;
     return '<button type="button" class="btn btn-ghost small" data-note-selall="' + panel + '" title="Select all" aria-label="Select all">' + I.check(12) + '</button><button type="button" class="btn btn-danger small" data-note-delsel="' + panel + '"' + (n ? "" : " disabled") + ">" + I.trash(12) + " Delete selected" + (n ? " (" + n + ")" : "") + '</button><button type="button" class="btn btn-danger small" data-note-delall="' + panel + '">' + I.trash(12) + " Delete all</button>";
   }
+  var noteFilter = "all";
+  var freshNote = {};
+  var autoCleared = false;
+  var TASK_NAMES = { capstone: "Capstone Project", thesis: "Thesis", frontpage: "Frontpage Book", certification: "Certification" };
+  function noteCategory(n) {
+    return n.kind === "uploaded" ? "uploads" : n.kind === "registered" ? "registrations" : n.kind === "pwrequest" ? "password" : "other";
+  }
+  function isUnread(n) {
+    return !n.seen || !!freshNote[n.id];
+  }
+  function timeAgo(iso) {
+    var t = new Date(iso).getTime();
+    if (isNaN(t)) return "";
+    var min = Math.floor((Date.now() - t) / 60000);
+    if (min < 1) return "Just now";
+    if (min < 60) return min + " min ago";
+    var d = new Date(t), now = new Date();
+    var dayDiff = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+    if (dayDiff <= 0) {
+      var h = Math.floor(min / 60);
+      return h + " hr" + (h === 1 ? "" : "s") + " ago";
+    }
+    if (dayDiff === 1) return "Yesterday";
+    if (dayDiff < 7) return dayDiff + " days ago";
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + (d.getFullYear() !== now.getFullYear() ? ", " + d.getFullYear() : "");
+  }
+  function findUploadId(n) {
+    var u = D.getDB().users.filter(function(x) {
+      return x.id === n.studentId;
+    })[0];
+    if (!u || !u.tasks) return null;
+    var found = null;
+    u.tasks.forEach(function(t) {
+      if (n.taskId && t.id !== n.taskId) return;
+      t.uploads.forEach(function(up) {
+        if (!found && up.name === n.fileName) found = up.id;
+      });
+    });
+    return found;
+  }
+  function groupNotices(list) {
+    var out = [];
+    list.forEach(function(n) {
+      var last = out[out.length - 1];
+      var day = new Date(n.date).toDateString();
+      if (n.kind === "uploaded" && n.studentId && last && last.kind === "uploaded" && last.studentId === n.studentId && last.day === day) {
+        last.items.push(n);
+      } else {
+        out.push({ kind: n.kind, studentId: n.studentId, day, items: [n] });
+      }
+    });
+    return out;
+  }
+  function noticeText(g) {
+    var n = g.items[0];
+    var who = (/^(.*?) uploaded /.exec(n.message) || [])[1];
+    if (g.items.length > 1 && who) {
+      var titles = g.items.map(function(x) {
+        return TASK_NAMES[x.taskId] || "";
+      }).filter(function(v, i, a) {
+        return v && a.indexOf(v) === i;
+      });
+      return {
+        title: who + " uploaded " + g.items.length + " files",
+        sub: g.items.map(function(x) {
+          return x.fileName || "file";
+        }).join(" \xB7 ") + (titles.length ? " — " + titles.join(", ") : "")
+      };
+    }
+    if (n.kind === "uploaded" && who && n.fileName && TASK_NAMES[n.taskId]) {
+      return { title: who + " uploaded " + n.fileName + " to " + TASK_NAMES[n.taskId], sub: "" };
+    }
+    return { title: n.message, sub: "" };
+  }
   function noticeRowsHTML(list) {
-    return list.map(function(n) {
+    return groupNotices(list).map(function(g) {
+      var n = g.items[0];
+      var ids = g.items.map(function(x) {
+        return x.id;
+      });
       var readable = n.body || n.kind === "revision" || n.kind === "deleted";
+      var unread = g.items.some(isUnread);
+      var txt = noticeText(g);
+      var fileId = n.kind === "uploaded" ? findUploadId(n) : null;
+      var action = fileId ? ' data-open-card="' + esc(fileId) + '"' : n.kind === "pwrequest" ? ' data-note-req="' + esc(n.studentUsername || "") + '"' : n.kind === "registered" ? ' data-note-reg="1"' : readable ? ' data-read-note="' + esc(n.id) + '"' : "";
+      var hint = fileId ? "Tap to view file" : n.kind === "pwrequest" ? "Tap to open the request" : n.kind === "registered" ? "Tap to open New Registrations" : readable ? "Tap to read" : "";
+      var allSel = ids.every(function(id) {
+        return noteSel[id];
+      });
       return [
-        '<div class="notif-event' + (n.seen ? "" : " unseen") + '">' + (n.panel === "revision" ? I.messageSquare(14, "var(--red)") : I.bell(14, "var(--yellow-dark)")) + "<span>" + esc(n.message) + "</span></div>",
-        '<span style="font-family:var(--font-mono);font-size:11px;color:var(--sub);">' + D.fmtDateTime(n.date) + "</span>",
-        '<div class="notif-actions"><input type="checkbox" class="note-check" data-note-check="' + esc(n.id) + '"' + (noteSel[n.id] ? " checked" : "") + ' aria-label="Select notice">' + (readable ? '<button type="button" class="file-view-btn" data-read-note="' + esc(n.id) + '" title="Read">' + I.messageSquare(13) + "</button>" : "") + '<button type="button" class="file-view-btn danger" data-remove-note="' + esc(n.id) + '" title="Remove from my list">' + I.trash(13) + "</button></div>"
+        '<div class="notif-event' + (unread ? " unseen" : " read") + '"><span class="unread-dot' + (unread ? "" : " off") + '"></span>' + (n.panel === "revision" ? I.messageSquare(14, "var(--red)") : I.bell(14, "var(--yellow-dark)")) + '<span class="note-text">' + (action ? '<button type="button" class="note-open"' + action + ">" : "<span>") + esc(txt.title) + (action ? "</button>" : "</span>") + '<small class="note-sub">' + esc(txt.sub || hint) + "</small></span></div>",
+        '<span class="note-when" title="' + esc(D.fmtDateTime(n.date)) + '">' + esc(timeAgo(n.date)) + "</span>",
+        '<div class="notif-actions"><input type="checkbox" class="note-check" data-note-check="' + esc(ids.join(",")) + '"' + (allSel ? " checked" : "") + ' aria-label="Select notice">' + (readable ? '<button type="button" class="file-view-btn" data-read-note="' + esc(n.id) + '" title="Read">' + I.messageSquare(13) + "</button>" : "") + '<button type="button" class="file-view-btn danger" data-remove-note="' + esc(ids.join(",")) + '" title="Remove from my list">' + I.trash(13) + "</button></div>"
       ];
     });
+  }
+  function noteChipsHTML(all, fresh) {
+    var defs = [["all", "All"], ["uploads", "Uploads"], ["registrations", "Registrations"], ["password", "Password requests"]];
+    return '<div class="chip-row">' + defs.map(function(d) {
+      var c = d[0] === "all" ? all.length : all.filter(function(n) {
+        return noteCategory(n) === d[0];
+      }).length;
+      return '<button type="button" class="chip-box' + (noteFilter === d[0] ? " on" : "") + '" data-note-filter="' + d[0] + '">' + d[1] + "<i>" + c + "</i></button>";
+    }).join("") + (fresh ? '<button type="button" class="chip-box mark-read" data-note-markread>Mark all read</button>' : "") + "</div>";
+  }
+  function studentInfo(u, notes) {
+    var files = 0, last = 0, mains = [], minProg = 101, lastRev = 0;
+    u.tasks.forEach(function(t) {
+      t.uploads.forEach(function(up) {
+        files++;
+        var d = new Date(up.date).getTime();
+        if (d > last) last = d;
+      });
+      if (!t.imageOnly) {
+        var up = t.uploads[0];
+        var v = up ? up.progress === null ? 0 : up.progress : null;
+        mains.push(v);
+        if ((v === null ? 0 : v) < minProg) minProg = v === null ? 0 : v;
+      }
+    });
+    notes.forEach(function(n) {
+      if (n.kind === "revision" && n.studentId === u.id) {
+        var d = new Date(n.date).getTime();
+        if (d > lastRev) lastRev = d;
+      }
+    });
+    var complete = mains.length > 0 && mains.every(function(v) {
+      return v !== null && v >= 100;
+    });
+    var st = files === 0 ? ["none", "No uploads"] : complete ? ["ok", "Complete"] : last > lastRev ? ["review", "Needs review"] : ["sent", "Revision sent"];
+    return {
+      files,
+      last,
+      minProg: minProg > 100 ? 0 : minProg,
+      cls: st[0],
+      label: st[1],
+      needs: st[0] === "review",
+      lastText: files ? "Last upload " + timeAgo(new Date(last).toISOString()) : "Joined " + D.fmtDate(u.createdAt)
+    };
+  }
+  function progBarHTML(t) {
+    var up = t.uploads[0];
+    var v = up && up.progress !== null && up.progress !== void 0 ? up.progress : null;
+    return '<span class="pg-line"><span class="pg-name">' + esc(t.title.split(" ")[0]) + '</span><span class="pg-track"><i class="pg-fill ' + (v === null ? "" : v >= 100 ? "full" : "mid") + '" style="width:' + (v === null ? 0 : v) + '%"></i></span><b>' + (v === null ? "—" : v + "%") + "</b></span>";
   }
   function requestsPanelHTML(requests, teachers) {
     var list = requests.slice().sort(function(a, b) {
@@ -513,13 +648,17 @@
     var right = notes.filter(function(n) {
       return n.panel === "revision";
     });
-    return (requests ? '<div style="margin-bottom:14px;">' + requestsPanelHTML(requests, teachers) + "</div>" : "") + '<div class="notif-split">' + panelHTML({
+    var shown = noteFilter === "all" ? left : left.filter(function(n) {
+      return noteCategory(n) === noteFilter;
+    });
+    var fresh = left.filter(isUnread).length;
+    return (requests ? '<div id="pwReqPanel" style="margin-bottom:14px;">' + requestsPanelHTML(requests, teachers) + "</div>" : "") + '<div class="notif-split">' + panelHTML({
       icon: "bell",
       iconAccent: "yellow",
       title: "Notification",
       flush: true,
-      extraHTML: '<span class="note-tools">' + noteToolsHTML("notification", left) + "</span>" + (left.length ? pillHTML(left.length, "gray") : ""),
-      bodyHTML: zebraTableHTML(["Event", "When", ""], noticeRowsHTML(left), "bell", "No notifications yet.")
+      extraHTML: '<span class="note-tools">' + noteToolsHTML("notification", shown) + "</span>" + (left.length ? pillHTML(fresh ? fresh + " new" : left.length, fresh ? "yellow" : "gray") : ""),
+      bodyHTML: (left.length ? noteChipsHTML(left, fresh) : "") + zebraTableHTML(["Event", "When", ""], noticeRowsHTML(shown), "bell", left.length ? "Nothing in this filter." : "No notifications yet.") + (left.length ? '<div class="note-foot">Read notices older than 30 days are cleared automatically.</div>' : "")
     }) + panelHTML({
       icon: "messageSquare",
       iconAccent: "red",
@@ -1085,18 +1224,51 @@
     $all("[data-remove-note]", app).forEach(function(b) {
       b.addEventListener("click", function() {
         b.disabled = true;
-        runAction(D.removeNotice(b.dataset.removeNote), render);
+        runAction(D.removeNotices(b.dataset.removeNote.split(",")), render);
       });
     });
     function panelNotes(panel) {
       return D.getDB().notifications.filter(function(n) {
-        return n.panel === panel;
+        return n.panel === panel && (panel !== "notification" || noteFilter === "all" || noteCategory(n) === noteFilter);
       });
     }
+    $all("[data-note-filter]", app).forEach(function(b) {
+      b.addEventListener("click", function() {
+        noteFilter = b.dataset.noteFilter;
+        render();
+      });
+    });
+    $all("[data-note-markread]", app).forEach(function(b) {
+      b.addEventListener("click", function() {
+        freshNote = {};
+        render();
+      });
+    });
+    $all("[data-note-reg]", app).forEach(function(b) {
+      b.addEventListener("click", function() {
+        var tab = document.querySelector('.side-link[data-tab="pending"]');
+        if (tab) tab.click();
+      });
+    });
+    $all("[data-note-req]", app).forEach(function(b) {
+      b.addEventListener("click", function() {
+        var uname = b.dataset.noteReq;
+        var hit = $all("[data-review-req]", app).filter(function(x) {
+          return uname && (x.textContent || "").indexOf(uname) !== -1;
+        })[0];
+        if (hit) hit.click();
+        else {
+          var box = document.getElementById("pwReqPanel");
+          if (box && box.scrollIntoView) box.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
+    });
     $all("[data-note-check]", app).forEach(function(c) {
       c.addEventListener("change", function() {
-        if (c.checked) noteSel[c.dataset.noteCheck] = true;
-        else delete noteSel[c.dataset.noteCheck];
+        c.dataset.noteCheck.split(",").forEach(function(id) {
+          if (c.checked) noteSel[id] = true;
+          else delete noteSel[id];
+        });
         render();
       });
     });
@@ -1155,8 +1327,21 @@
       });
       ids.forEach(function(id) {
         ctx.tried[id] = true;
+        freshNote[id] = true;
       });
       if (ids.length) D.markNoticesSeen(ids).then(render);
+      if (!autoCleared) {
+        autoCleared = true;
+        var cutoff = Date.now() - 30 * 864e5;
+        var old = D.getDB().notifications.filter(function(n) {
+          return n.seen && !freshNote[n.id] && new Date(n.date).getTime() < cutoff;
+        }).map(function(n) {
+          return n.id;
+        });
+        if (old.length) D.removeNotices(old).then(render);
+      }
+    } else {
+      freshNote = {};
     }
   }
   function unseenCount(notes) {
@@ -1338,9 +1523,14 @@
   function updateNotesHTML() {
     var releases = [
       { title: "Update 5.1 features (Nov. 30 2026)", items: [
+        ["Notifications", "filter boxes (All, Uploads, Registrations, Password requests), unread dot, Mark all read, uploads grouped per student, short times (2 hrs ago), tap a row to open the file or request, read notices older than 30 days are cleared."],
+        ["Manage Students", "progress bars, status (Needs review, Revision sent, Complete, No uploads), sort, course filter boxes, Show more, and delete moved into the more menu."],
+        ["Login", "Forgot Password now sits on the same row as Log in."],
         ["Files", "tap any file row in a Course Project card or a student table to view it."],
-        ["UI/UX", "Adjsuted and making it efficient"],
-        ["Timeout", "the idle timeout keeps counting after the tab is closed. have been double checked"]
+        ["Pictures", "Frontpage Book and Certification ask for a confirmation before upload."],
+        ["Password", "the eye icon is now crossed out while the password is hidden."],
+        ["Teacher request", "Full name is now First name and Last name."],
+        ["Timeout", "the idle timeout keeps counting after the tab is closed."]
       ] },
       { title: "Update 5 features (Nov. 25 2026)", items: [
         ["Forgot password", "new Send Teacher Request: pick a teacher and send your Student ID, full name, course and new password. The teacher checks your details and accepts it."],
@@ -1888,7 +2078,7 @@
     startIdleTimeout(user);
     var app = $("#app");
     app.innerHTML = skeletonDashboardHTML();
-    var state = { tab: "pending", open: {}, folder: null, tagDraft: {}, tagErrors: {}, search: "", gallerySearch: "", galleryProgram: "", galleryType: "", tried: {} };
+    var state = { tab: "pending", open: {}, folder: null, tagDraft: {}, tagErrors: {}, search: "", sort: "review", course: "", limit: 20, menu: null, gallerySearch: "", galleryProgram: "", galleryType: "", tried: {} };
     function render() {
       var db = D.getDB();
       var students = db.users.filter(function(u) {
@@ -1909,6 +2099,20 @@
       var q = state.search.trim().toLowerCase();
       var approvedFiltered = !q ? approved : approved.filter(function(u) {
         return u.name.toLowerCase().indexOf(q) !== -1 || u.program.toLowerCase().indexOf(q) !== -1 || u.email.toLowerCase().indexOf(q) !== -1;
+      });
+      var infoMap = {};
+      approved.forEach(function(u) {
+        infoMap[u.id] = studentInfo(u, notifications);
+      });
+      if (state.course) approvedFiltered = approvedFiltered.filter(function(u) {
+        return u.program === state.course;
+      });
+      approvedFiltered = approvedFiltered.slice().sort(function(a, b) {
+        var x = infoMap[a.id], y = infoMap[b.id];
+        if (state.sort === "name") return a.name.localeCompare(b.name);
+        if (state.sort === "newest") return new Date(b.createdAt) - new Date(a.createdAt);
+        if (state.sort === "lowest") return x.minProg - y.minProg;
+        return (y.needs ? 1 : 0) - (x.needs ? 1 : 0) || y.last - x.last;
       });
       var navItems = [
         { key: "pending", label: "New Registrations", icon: "bell", badge: pending.length || null },
@@ -1939,8 +2143,9 @@
           bodyHTML: zebraTableHTML(["Student", "Course", "Filed", "Actions"], pendingRows, "badgeCheck", "No pending registrations. All caught up.")
         });
       } else if (state.tab === "manage") {
-        var studentPanels = approvedFiltered.map(function(u) {
+        var studentPanels = approvedFiltered.slice(0, state.limit).map(function(u) {
           var isOpen = !!state.open[u.id];
+          var info = infoMap[u.id];
           var taskRows = u.tasks.map(function(t) {
             return [
               "<b>" + esc(t.title) + "</b>",
@@ -1950,21 +2155,31 @@
           });
           var prog = u.tasks.filter(function(t) {
             return !t.imageOnly;
-          }).map(function(t) {
-            var up = t.uploads[0];
-            return '<span class="stu-pg">' + esc(t.title.split(" ")[0]) + " <b>" + (up ? up.progress === null ? "\u2014" : up.progress + "%" : "\u2014") + "</b></span>";
-          }).join("");
+          }).map(progBarHTML).join("");
           var files = u.tasks.reduce(function(n, t) {
             return n + t.uploads.length;
           }, 0);
           var bodyHTML = !isOpen ? "" : '<div class="stu-body"><div style="display:flex;justify-content:flex-end;margin-bottom:10px;">' + courseSelectHTML(u.id, u.program) + '</div><div style="display:flex;gap:6px;margin-bottom:4px;"><input class="input" style="width:100%;" placeholder="Add tag (e.g. Ready for Defense)" data-tag-input="' + u.id + '" value="' + esc(state.tagDraft[u.id] || "") + '" maxlength="40"><button class="btn btn-ghost small" data-add-tag="' + u.id + '">' + I.plus(13) + "</button></div>" + (state.tagErrors[u.id] ? '<div class="upload-error" style="margin-bottom:8px;">' + I.alertTriangle(12) + " " + esc(state.tagErrors[u.id]) + "</div>" : "") + '<div class="stu-table">' + zebraTableHTML(["Project", "Access", "Files"], taskRows, "graduationCap", "No course projects.") + "</div></div>";
-          return '<div class="stu-row' + (isOpen ? " open" : "") + '"><div class="stu-head" data-toggle-student="' + u.id + '" role="button" tabindex="0" aria-expanded="' + isOpen + '"><span class="stu-avatar">' + I.circleUser(18) + '</span><div class="stu-main"><div class="stu-name">' + esc(u.name) + '</div><div class="stu-sub">' + esc(u.email) + " \xB7 Filed " + D.fmtDate(u.createdAt) + " \xB7 " + files + " file" + (files === 1 ? "" : "s") + '</div><div class="stu-tags"><span class="tag-chip">' + esc(u.program) + "</span>" + u.tags.filter(function(t) {
+          return '<div class="stu-row' + (isOpen ? " open" : "") + '"><div class="stu-head" data-toggle-student="' + u.id + '" role="button" tabindex="0" aria-expanded="' + isOpen + '"><span class="stu-avatar">' + I.circleUser(18) + '</span><div class="stu-main"><div class="stu-name">' + esc(u.name) + ' <span class="tag-chip">' + esc(u.program) + '</span> <span class="st-chip ' + info.cls + '">' + info.label + '</span></div><div class="stu-sub">' + esc(u.email) + " \xB7 " + info.lastText + " \xB7 " + files + " file" + (files === 1 ? "" : "s") + '</div><div class="stu-tags">' + u.tags.filter(function(t) {
             return t !== u.program;
           }).map(function(t) {
             return pillHTML(t, "gray");
-          }).join("") + '</div></div><div class="stu-prog">' + prog + '</div><div class="stu-actions"><button type="button" class="btn btn-red small" data-revise-student="' + u.id + '">' + I.send(12) + ' Revision</button><button type="button" class="btn btn-danger small" data-delete-student="' + u.id + '" title="Delete student" aria-label="Delete student">' + I.trash(13) + '</button></div><span class="stu-chev">' + I.chevronDown(16) + "</span></div>" + bodyHTML + "</div>";
+          }).join("") + '</div></div><div class="stu-prog">' + prog + '</div><div class="stu-actions"><button type="button" class="btn btn-red small" data-revise-student="' + u.id + '">' + I.send(12) + ' Revision</button><span class="stu-menu-wrap"><button type="button" class="btn btn-ghost small" data-stu-menu="' + u.id + '" title="More" aria-label="More actions">\u22EF</button>' + (state.menu === u.id ? '<div class="stu-menu"><button type="button" class="stu-menu-item" data-delete-student="' + u.id + '">' + I.trash(13) + " Delete student</button></div>" : "") + '</span></div><span class="stu-chev">' + I.chevronDown(16) + "</span></div>" + bodyHTML + "</div>";
         });
-        body = '<div class="search-box">' + I.search(15) + '<input class="input" id="studentSearch" placeholder="Search by name, program or email\u2026" value="' + esc(state.search) + '"></div>' + (approved.length === 0 ? emptyState("users", "No approved students yet.") : approvedFiltered.length === 0 ? emptyState("search", "No students match your search.") : '<div class="stu-list">' + studentPanels.join("") + "</div>");
+        var needCount = approved.filter(function(u) {
+          return infoMap[u.id].needs;
+        }).length;
+        var courseChips = '<div class="chip-row"><button type="button" class="chip-box' + (state.course ? "" : " on") + '" data-stu-course="">All<i>' + approved.length + "</i></button>" + D.PROGRAMS.map(function(pg) {
+          var c = approved.filter(function(u) {
+            return u.program === pg;
+          }).length;
+          return '<button type="button" class="chip-box' + (state.course === pg ? " on" : "") + '" data-stu-course="' + esc(pg) + '">' + esc(pg) + "<i>" + c + "</i></button>";
+        }).join("") + "</div>";
+        var sortSel = '<select class="course-select" id="stuSort" aria-label="Sort students">' + [["review", "Sort: Needs review"], ["newest", "Sort: Newest"], ["name", "Sort: Name"], ["lowest", "Sort: Lowest progress"]].map(function(o) {
+          return '<option value="' + o[0] + '"' + (state.sort === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
+        }).join("") + "</select>";
+        var moreBtn = approvedFiltered.length > state.limit ? '<button type="button" class="more-btn" data-stu-more>Show more (' + (approvedFiltered.length - state.limit) + " remaining)</button>" : "";
+        body = '<div class="stu-head-line"><b>' + approved.length + " student" + (approved.length === 1 ? "" : "s") + "</b>" + (needCount ? " \xB7 " + needCount + " need" + (needCount === 1 ? "s" : "") + " review" : "") + '</div><div class="stu-toolbar"><div class="search-box">' + I.search(15) + '<input class="input" id="studentSearch" placeholder="Search by name, program or email…" value="' + esc(state.search) + '"></div>' + sortSel + "</div>" + courseChips + (approved.length === 0 ? emptyState("users", "No approved students yet.") : approvedFiltered.length === 0 ? emptyState("search", "No students match your search.") : '<div class="stu-list">' + studentPanels.join("") + "</div>" + moreBtn);
       } else if (state.tab === "gallery") {
         var galleryEntries = filterGalleryEntries(collectGalleryEntries(db), state);
         body = panelHTML({
@@ -2060,6 +2275,40 @@
           });
         });
       });
+      $all("[data-stu-course]").forEach(function(b) {
+        b.addEventListener("click", function() {
+          state.course = b.dataset.stuCourse;
+          state.limit = 20;
+          render();
+        });
+      });
+      var sortSelEl = $("#stuSort");
+      if (sortSelEl) sortSelEl.addEventListener("change", function() {
+        state.sort = sortSelEl.value;
+        render();
+      });
+      $all("[data-stu-more]").forEach(function(b) {
+        b.addEventListener("click", function() {
+          state.limit += 20;
+          render();
+        });
+      });
+      $all("[data-stu-menu]").forEach(function(b) {
+        b.addEventListener("click", function(e) {
+          e.stopPropagation();
+          state.menu = state.menu === b.dataset.stuMenu ? null : b.dataset.stuMenu;
+          render();
+        });
+      });
+      if (!state.menuBound) {
+        state.menuBound = true;
+        document.addEventListener("click", function(e) {
+          if (state.menu && !(e.target.closest && e.target.closest(".stu-menu"))) {
+            state.menu = null;
+            render();
+          }
+        });
+      }
       var searchInput = $("#studentSearch");
       if (searchInput) {
         searchInput.addEventListener("input", function() {
