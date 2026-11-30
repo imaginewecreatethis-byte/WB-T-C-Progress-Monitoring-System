@@ -1781,50 +1781,44 @@
   function updateNotesHTML() {
     var releases = [
       { title: "Update 5.1 features (Nov. 30 2026)", items: [
-        ["Notifications", "filter boxes (All, Uploads, Registrations, Password requests), unread dot, Mark all read, uploads grouped per student, short times (2 hrs ago), tap a row to open the file or request, read notices older than 30 days are cleared."],
-        ["Admin", "Student Records grid with course filter and Excel download (filtered, all courses, one sheet per course); progress bars, Needs Review / Approved / Pending status and Filed date in All Students; short intro for every section; recent accepted and declined password requests."],
-        ["Files", "Admin and Teacher can Approve (100%) or Not approve (0%) a file from its popup; Not approve opens the revision notice. Password Requests now has a Recent Decisions button."],
-        ["System update", "the Admin can announce an update: everyone sees a countdown (60 seconds, 2 or 5 minutes) and is logged out automatically; uploads in progress are allowed to finish."],
-        ["Menus", "the (...) menu now holds delete and, on small screens, change course and file actions."],
+        ["Notifications", "Update UI/UX"],
+        ["Admin", "Implemented recorder report excel which is downloadable"],
+        ["Files", "Images, Approve and Not approve now because of the technical difficulties that have been found"],
         ["Manage Students", "progress bars, status (Needs review, Revision sent, Complete, No uploads), sort, course filter boxes, Show more, and delete moved into the more menu."],
-        ["Login", "Forgot Password now sits on the same row as Log in."],
-        ["Files", "tap any file row in a Course Project card or a student table to view it."],
-        ["Pictures", "Frontpage Book and Certification ask for a confirmation before upload."],
-        ["Password", "the eye icon is now crossed out while the password is hidden."],
-        ["Teacher request", "Full name is now First name and Last name."],
-        ["Timeout", "the idle timeout keeps counting after the tab is closed."]
+        ["Teacher request", "Name Replacement also UI/UX"],
+        ["Timeout", "Have been found, that i cant automatically time out when closed tab. already fixed"]
       ] },
       { title: "Update 5 features (Nov. 25 2026)", items: [
         ["Forgot password", "new Send Teacher Request: pick a teacher and send your Student ID, full name, course and new password. The teacher checks your details and accepts it."],
         ["Gallery", "tap any card to see the file name, username, View file, Document Review, Download, date and progress."],
         ["Documents", "BSIE files are checked as a Feasibility Study and BSBA files as a Research paper."],
         ["Pictures", "Frontpage Book and Certification accept JPG, PNG, WebP, GIF or BMP and are shrunk automatically."],
-        ["Release Clearance", "choose the course (BSIT, DIT, BSIE, BSBA) for the letter."]
+        ["Implemented new method", "Teacher Request for change password"],
+        ["Release Clearance", "choose the course (BSIT, DIT, BSIE, BSBA) for the letter. which is Option pane"]
       ] },
       { title: "Update 4.1 features (Nov. 18 2026)", items: [
         ["Register", "Name is now First name and Last name. If the email or the name is already registered, a new account is not allowed."],
         ["Login", "After 3 wrong passwords a Forgot password button appears. Enter your email, type the captcha and a reset link is emailed to you."],
         ["Notifications", "Delete all, or tick notices and Delete selected (Notification and Revision Notice)."],
-        ["Student Gallery", "folders per classmate, like the Teacher and Admin gallery. Gallery cards are now equal in size."],
+        ["Student Gallery", "folders per classmate, like the Teacher and Admin gallery."],
         ["Admin Student Progress", "compact rows per course (BSIT, DIT, BSIE, BSBA). Tap a row to see its students."],
         ["Admin Teacher Accounts", "Student Accounts grouped by course. Tap a teacher or student to view the account, Delete, or Change password (5-second wait, captcha, Privacy & Policy)."]
       ] },
       { title: "Update 4 features (Nov. 12 2026)", items: [
-        ["Idle timeout", "Student 1hr 30min, Teacher & Admin 30min. A notice appears after the session closes."],
+        ["UI/UX Update", "Adjusted and refixes the panel"],
         ["Security", "Names and passwords block unsafe characters and offensive words."]
       ] },
       { title: "Update 3 features (Nov. 12 2026)", items: [
         ["Email login", "Instead of pup.edu.ph it turns into Gmail only."],
-        ["Manage Students", "one collapsible row per student (no more overlap). Click a row to see requirements, tags and files."],
-        ["Gallery (Teacher/Admin)", "one folder per student with file count, completed count, tags and last update date, for a cleaner look and less confusion."],
-        ["Delete Student (Teacher or Admin) / Delete Teacher (Admin)", "trash icon, popup with a 5-second wait. Removes the account, files and progress. The Admin\u2019s Recently Deleted button lists who was deleted, by whom and when (a record only, nothing can be restored)."],
-        ["Release Clearance", "you can also type names by hand (+ / -). Typed names are added to the letter and PDF. Only ticked students (who have accounts) get the message."]
+        ["Gallery (Teacher/Admin/Student)", "One folder per student with file count, completed count, tags and last update date, for a cleaner look and less confusion."],
+        ["Delete Student / Delete Teacher", "This deleted Student and Teacher."],
+        ["Release Clearance", "you can also type names which is by add(+)  remove(-)."]
       ] },
       { title: "Update 2 features (Nov. 5 2026)", items: [
-        ["Idle timeout", "Student 1hr 30min, Teacher & Admin 30min. The session closes automatically and a notice appears on the dashboard: This Student/Teacher/Admin has been logged out due to no activities. They can log in again."],
-        ["Release Clearance (Admin only)", "the Admin sends and releases the clearance."],
-        ["Frontpage Book and Certification Panel Examiners", "one image each (jpg/png, up to 5 MB) per student. Teachers can lock/unlock them like the other requirements."],
-        ["Viewer", "View file shows PDFs, images, .docx and .pptx inside the site. Charts and animations are not shown, and old .doc/.ppt files cannot be previewed (download them instead)."]
+        ["Idle timeout", "Student 1hr 30min, Teacher & Admin 30min. The session closes automatically and a notice appears on the dashboard: This Student/Teacher/Admin has been logged out due to no activities."],
+        ["Release Clearance", "the Admin sends and releases the clearance."],
+        ["Frontpage Book and Certification Panel Examiners", "One image each (jpg/png, up to 5 MB) per student. Teachers can lock/unlock them like the other requirements."],
+        ["Viewer", "View file shows PDFs, and images inside the site."]
       ] }
     ];
     return '<details class="update-notes"' + ((notesOpen === null ? window.matchMedia("(min-width: 901px)").matches : notesOpen) ? " open" : "") + "><summary>" + I.info(15) + " What\u2019s new" + '<span class="notes-chev">' + I.chevronDown(18) + "</span></summary>" + releases.map(function(r) {
