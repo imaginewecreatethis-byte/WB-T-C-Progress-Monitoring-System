@@ -5,6 +5,13 @@ BSIT, DIT, BSIE and BSBA. Students upload their files online, an Admin
 reviews them, and approved students can see and open the files their
 classmates submitted in the **same course**.
 
+## Update 6
+- New BSENT Course Support; Added the Bachelor Science in Entrepreneurship (BSENT) across resignation, file uploads, filters, student records, and clearance.
+- Revision Notice filters; Added clickable boxes to sort notice by course (Teachers & Admin)
+- Custom Clearance Entries; Added ability to manually type both requirements 
+- Expanded Student Profiles; 
+- File Status & PDF Viewing; 
+
 ## Update 5.1
 - Forgot Password beside Log in; tap-to-view on file rows; Name instead of Username in popups; hint texts removed from the password request review.
 - Frontpage Book / Certification: confirmation pop-up before upload, old size/blank checks removed (images still shrunk).
