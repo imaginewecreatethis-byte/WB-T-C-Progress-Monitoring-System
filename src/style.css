@@ -918,3 +918,17 @@ textarea.input { min-height: 120px; resize: vertical; font-family: inherit; line
 .update-count { text-align: center; margin: 12px 0; }
 .update-count span { display: block; font-size: 44px; font-weight: 700; line-height: 1; font-family: var(--font-mono); color: var(--red); }
 .update-count small { color: var(--sub); font-family: var(--font-mono); letter-spacing: .1em; text-transform: uppercase; font-size: 10.5px; }
+
+/* Update 6 */
+.clr-letter input.clr-what { display: inline-block; width: min(260px, 100%); height: 30px; padding: 2px 8px; margin: 2px 0; vertical-align: middle; }
+.clr-sign input.clr-signer { display: block; width: min(260px, 100%); height: 30px; padding: 2px 8px; font-weight: 700; margin-bottom: 4px; }
+.prof-lines { font-size: 13.5px; line-height: 1.7; }
+.prof-lines b { font-weight: 700; }
+.prof-rule { border: 0; border-top: 1px dashed var(--border); margin: 12px 0; }
+.prof-group-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; font-weight: 700; margin-bottom: 6px; }
+.prof-btn { width: 30px; height: 30px; border: 1px solid var(--border); background: #fff; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.prof-btn:disabled { opacity: .4; cursor: not-allowed; }
+.prof-members { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 6px; font-size: 13.5px; }
+.prof-members .input { height: 32px; padding: 4px 8px; }
+.pop-decision.ok { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.pop-decision.no { display: flex; align-items: center; gap: 6px; margin-top: 8px; }

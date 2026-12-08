@@ -16,7 +16,7 @@
   function roleLabel(role) {
     return ROLE_LABELS[role] || "User";
   }
-  var PROGRAMS = ["BSIT", "DIT", "BSIE", "BSBA"];
+  var PROGRAMS = ["BSIT", "BSENT", "BSIE", "BSBA", "DIT"];
   var TASK_DEFS = [
     { id: "capstone", title: "Capstone Project" },
     { id: "thesis", title: "Thesis" },
@@ -258,6 +258,7 @@
         var unlocked = p.unlocked_tasks || [];
         u.program = p.program;
         u.tags = p.tags || [];
+        u.group = p.group_members || [];
         u.tasks = TASK_DEFS.map(function(t) {
           var ups = subs[p.id] && subs[p.id][t.id] || [];
           ups.sort(function(a, b) {
@@ -547,6 +548,25 @@
     if (score !== 0 && score !== 100) return fail("Choose Approve or Not approve.");
     try {
       await rpc("set_file_score", { p_id: fileId, p_score: score });
+      await refresh();
+      return { ok: true };
+    } catch (e) {
+      return fail(authMessage(e));
+    }
+  }
+  async function setGroupMembers(names) {
+    var clean = [];
+    for (var i = 0; i < names.length; i++) {
+      var n = String(names[i] || "").replace(/\s+/g, " ").trim();
+      if (!n) continue;
+      var v = validateName(n);
+      if (!v.ok) return fail("\u201C" + n + "\u201D: " + v.message);
+      if (textProblem(n)) return fail("\u201C" + n + "\u201D isn't allowed. Please change it.");
+      clean.push(n);
+    }
+    if (clean.length > 8) return fail("You can add up to 8 names.");
+    try {
+      await rpc("set_group_members", { p_names: clean });
       await refresh();
       return { ok: true };
     } catch (e) {
@@ -917,6 +937,7 @@
     addTag,
     setUserProgram,
     setFileScore,
+    setGroupMembers,
     fetchNotice,
     announceUpdate,
     cancelAnnouncement,

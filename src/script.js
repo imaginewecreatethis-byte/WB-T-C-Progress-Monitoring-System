@@ -426,6 +426,7 @@
     return '<button type="button" class="btn btn-ghost small" data-note-selall="' + panel + '" title="Select all" aria-label="Select all">' + I.check(12) + '</button><button type="button" class="btn btn-danger small" data-note-delsel="' + panel + '"' + (n ? "" : " disabled") + ">" + I.trash(12) + " Delete selected" + (n ? " (" + n + ")" : "") + '</button><button type="button" class="btn btn-danger small" data-note-delall="' + panel + '">' + I.trash(12) + " Delete all</button>";
   }
   var noteFilter = "all";
+  var revFilter = "all";
   var freshNote = {};
   var autoCleared = false;
   var TASK_NAMES = { capstone: "Capstone Project", thesis: "Thesis", frontpage: "Frontpage Book", certification: "Certification" };
@@ -871,7 +872,24 @@
       });
     });
   }
+  function revCategory(n, studentMode) {
+    if (studentMode) return n.actorRole === "superadmin" ? "Admin" : "Teacher";
+    var u = D.getDB().users.filter(function(x) {
+      return x.id === n.studentId;
+    })[0];
+    return u && u.program || "";
+  }
+  function revChipsHTML(all, studentMode) {
+    var defs = studentMode ? ["Teacher", "Admin"] : D.PROGRAMS;
+    return '<div class="chip-row"><button type="button" class="chip-box' + (revFilter === "all" ? " on" : "") + '" data-rev-filter="all">All<i>' + all.length + "</i></button>" + defs.map(function(d) {
+      var c = all.filter(function(n) {
+        return revCategory(n, studentMode) === d;
+      }).length;
+      return '<button type="button" class="chip-box' + (revFilter === d ? " on" : "") + '" data-rev-filter="' + d + '">' + d + "<i>" + c + "</i></button>";
+    }).join("") + "</div>";
+  }
   function notificationsTabHTML(notes, requests, teachers) {
+    var studentMode = requests === void 0;
     var left = notes.filter(function(n) {
       return n.panel === "notification";
     });
@@ -880,6 +898,9 @@
     });
     var shown = noteFilter === "all" ? left : left.filter(function(n) {
       return noteCategory(n) === noteFilter;
+    });
+    var rightShown = revFilter === "all" ? right : right.filter(function(n) {
+      return revCategory(n, studentMode) === revFilter;
     });
     var fresh = left.filter(isUnread).length;
     return (requests ? '<div id="pwReqPanel" style="margin-bottom:14px;">' + requestsPanelHTML(requests, teachers) + "</div>" : "") + '<div class="notif-split">' + panelHTML({
@@ -894,8 +915,8 @@
       iconAccent: "red",
       title: "Revision Notice",
       flush: true,
-      extraHTML: '<span class="note-tools">' + noteToolsHTML("revision", right) + "</span>" + (right.length ? pillHTML(right.length, "gray") : ""),
-      bodyHTML: zebraTableHTML(["Event", "When", ""], noticeRowsHTML(right), "messageSquare", "No revision notices yet.")
+      extraHTML: '<span class="note-tools">' + noteToolsHTML("revision", rightShown) + "</span>" + (right.length ? pillHTML(right.length, "gray") : ""),
+      bodyHTML: (right.length ? revChipsHTML(right, studentMode) : "") + zebraTableHTML(["Event", "When", ""], noticeRowsHTML(rightShown), "messageSquare", right.length ? "Nothing in this filter." : "No revision notices yet.")
     }) + "</div>";
   }
   function extOfName(name) {
@@ -926,7 +947,7 @@
   function openFilePopup(hit, me, render) {
     var up = hit.upload, isImage = up.kind === "image";
     var m = openModal(
-      '<div class="modal-overlay"><div class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><h3>' + kindIcon(up.kind, 17) + ' File</h3><button type="button" class="modal-close" data-close aria-label="Close">' + I.x(18) + '</button></div><div class="modal-body form-body"><div class="pop-line"><span class="pop-key">File name:</span> <b class="pop-val">' + esc(up.name) + '</b></div><div class="pop-line"><span class="pop-key">Name:</span> <b class="pop-val">' + esc(hit.owner.name) + '</b> <span class="auto-note">' + esc(hit.task.title) + '</span></div><div class="pop-grid"><button type="button" class="btn btn-red small pop-wide" data-pop="view">' + I.eye(13) + ' View file</button><button type="button" class="btn btn-ghost small" data-pop="download">' + I.download(13) + " Download</button>" + (me.role === "user" ? isImage ? "" : '<button type="button" class="btn btn-ghost small" data-pop="review">' + I.search(13) + " Document review</button>" : '<button type="button" class="btn btn-ghost small" data-pop="approve">' + I.circleCheck(13) + ' Approve</button><button type="button" class="btn btn-ghost small" data-pop="reject">' + I.x(13) + " Not approve</button>") + '' + (me.role === "user" ? "" : '<button type="button" class="btn btn-ghost small" data-pop="revise">' + I.send(13) + ' Revision notice</button><button type="button" class="btn btn-danger small" data-pop="delete">' + I.trash(13) + " Delete</button>") + "</div>" + (isImage && me.role === "user" ? "" : '<div class="pop-progress">' + (up.progress === 100 && me.role !== "user" ? '<div class="pop-decision ok">Approved \u2014 100%</div>' : up.progress === 0 && me.role !== "user" ? '<div class="pop-decision no">Not approved \u2014 0%</div>' : isImage ? '<div class="pop-decision">Not reviewed yet</div>' : progressHTML(up.progress)) + "</div>") + '<div class="pop-line" style="margin-top:12px;"><span class="pop-key">Date:</span> <b class="pop-val">' + esc(D.fmtDateTime(up.date)) + '</b></div></div><div class="modal-foot"><button type="button" class="btn btn-primary small" data-close>Close</button></div></div></div>'
+      '<div class="modal-overlay"><div class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><h3>' + kindIcon(up.kind, 17) + ' File</h3><button type="button" class="modal-close" data-close aria-label="Close">' + I.x(18) + '</button></div><div class="modal-body form-body"><div class="pop-line"><span class="pop-key">File name:</span> <b class="pop-val">' + esc(up.name) + '</b></div><div class="pop-line"><span class="pop-key">Name:</span> <b class="pop-val">' + esc(hit.owner.name) + '</b> <span class="auto-note">' + esc(hit.task.title) + '</span></div><div class="pop-grid"><button type="button" class="btn btn-red small pop-wide" data-pop="view">' + I.eye(13) + ' View file</button><button type="button" class="btn btn-ghost small" data-pop="download">' + I.download(13) + " Download</button>" + (extOfName(up.name) === "pdf" ? '<button type="button" class="btn btn-ghost small" data-pop="newtab">' + I.eye(13) + " Open in new tab</button>" : "") + (me.role === "user" ? isImage ? "" : '<button type="button" class="btn btn-ghost small" data-pop="review">' + I.search(13) + " Document review</button>" : '<button type="button" class="btn btn-ghost small" data-pop="approve">' + I.circleCheck(13) + ' Approve</button><button type="button" class="btn btn-ghost small" data-pop="reject">' + I.x(13) + " Not approve</button>") + '' + (me.role === "user" ? "" : '<button type="button" class="btn btn-ghost small" data-pop="revise">' + I.send(13) + ' Revision notice</button><button type="button" class="btn btn-danger small" data-pop="delete">' + I.trash(13) + " Delete</button>") + "</div>" + (isImage && me.role === "user" ? "" : '<div class="pop-progress">' + (isImage ? '<div class="pop-decision">' + (up.progress === 100 ? "Approved \u2014 100%" : up.progress === 0 ? "Not approved \u2014 0%" : "Not reviewed yet") + "</div>" : progressHTML(up.progress) + (up.progress === 100 ? '<div class="pop-decision ok">' + I.circleCheck(14) + " Approved</div>" : up.progress === 0 && me.role !== "user" ? '<div class="pop-decision no">' + I.x(14) + " Not approved</div>" : "")) + "</div>") + '<div class="pop-line" style="margin-top:12px;"><span class="pop-key">Date:</span> <b class="pop-val">' + esc(D.fmtDateTime(up.date)) + '</b></div></div><div class="modal-foot"><button type="button" class="btn btn-primary small" data-close>Close</button></div></div></div>'
     );
     $all("[data-close]", m.el).forEach(function(b) {
       b.addEventListener("click", m.close);
@@ -939,7 +960,16 @@
         var what = b.dataset.pop;
         if (what === "view") openViewer(hit);
         else if (what === "download") downloadFile(up.id, up.name);
-        else if (what === "approve" || what === "reject") {
+        else if (what === "newtab") {
+          var tab = window.open("", "_blank");
+          D.getFileUrl(up.id).then(function(url) {
+            if (url && tab) tab.location.href = url;
+            else {
+              if (tab) tab.close();
+              window.alert("Couldn't open that file. It may have been removed, or you may not have access to it.");
+            }
+          });
+        } else if (what === "approve" || what === "reject") {
           b.disabled = true;
           D.setFileScore(up.id, what === "approve" ? 100 : 0).then(function(r) {
             if (r && r.ok === false) {
@@ -1019,16 +1049,16 @@
     for (var c = 0; c < out.length; c++) bytes[c] = out.charCodeAt(c) & 255;
     return new Blob([bytes], { type: "application/pdf" });
   }
-  function clearanceBlocks(names, program) {
+  function clearanceBlocks(names, program, what, signer) {
     var blocks = [
       { text: "RELEASE CLEARANCE", size: 16, bold: true, center: true, after: 14 },
-      { text: "The following " + program + " students have been cleared for their Capstone / Research Hardbound", size: 12, after: 10 }
+      { text: "The following " + program + " students have been cleared for their " + (what || "Capstone / Research Hardbound"), size: 12, after: 10 }
     ];
     names.forEach(function(n, i) {
       blocks.push({ text: i + 1 + ". " + n, size: 12 });
     });
     blocks.push({ text: "", size: 12, after: 24 });
-    blocks.push({ text: "Cecilia Q. Nacpil", size: 12, bold: true });
+    blocks.push({ text: signer || "Cecilia Q. Nacpil", size: 12, bold: true });
     blocks.push({ text: "Head, Library Services", size: 12 });
     return blocks;
   }
@@ -1148,7 +1178,7 @@
   }
   function openAccountModal(person, render) {
     var isTeacher = person.role === "admin";
-    var rows = isTeacher ? [["Teacher name", person.name], ["Username", usernameOf(person)], ["Status", person.status.charAt(0).toUpperCase() + person.status.slice(1)], ["Date Created", D.fmtDate(person.createdAt)]] : [["Student name", person.name], ["Username", person.email.split("@")[0]], ["Course", person.program], ["Date created", D.fmtDate(person.createdAt)]];
+    var rows = isTeacher ? [["Teacher name", person.name], ["Username", usernameOf(person)], ["Status", person.status.charAt(0).toUpperCase() + person.status.slice(1)], ["Date Created", D.fmtDate(person.createdAt)]] : [["Student name", person.name], ["Username", person.email.split("@")[0]], ["Course", person.program], ["Group", (person.group || []).join(", ") || "None added"], ["Date created", D.fmtDate(person.createdAt)]];
     var m = openModal('<div class="modal-overlay"><div class="modal-card" role="dialog" aria-modal="true"><div class="modal-head"><h3>' + I.circleUser(17) + (isTeacher ? " Teacher account" : " Student account") + '</h3><button type="button" class="modal-close" data-close aria-label="Close">' + I.x(18) + '</button></div><div class="modal-body form-body"><dl class="acct-list">' + rows.map(function(r) {
       return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>";
     }).join("") + '</dl></div><div class="modal-foot acct-foot"><button type="button" class="btn btn-danger small" data-del>' + I.trash(13) + ' Delete</button><button type="button" class="btn btn-red small" data-pw>Change password</button><button type="button" class="btn btn-ghost small" data-close>Close</button></div></div></div>');
@@ -1184,7 +1214,7 @@
       return a.name.localeCompare(b.name);
     });
     var manual = [];
-    var clrProgram = "BSIT";
+    var clrProgram = "BSIT", clrWhat = "Capstone / Research Hardbound", clrSigner = "Cecilia Q. Nacpil";
     var m = openModal(
       '<div class="modal-overlay"><div class="modal-card wide" role="dialog" aria-modal="true"><div class="modal-head"><h3>' + I.circleCheck(17) + ' Release Clearance</h3><button type="button" class="modal-close" data-close aria-label="Close">' + I.x(18) + '</button></div><div class="modal-body form-body clr-body"><div class="field-label" style="margin-bottom:6px;">Select the students to clear:</div><div class="clr-list">' + (students.length ? students.map(function(u) {
         return '<label><input type="checkbox" class="clr-pick" data-program="' + esc(u.program) + '" value="' + esc(u.id) + '"> <span>' + esc(u.name) + ' <span class="auto-note">(' + esc(u.program) + ")</span></span></label>";
@@ -1222,9 +1252,16 @@
       var sel = '<select class="input clr-prog" id="clrProgram" aria-label="Course">' + D.PROGRAMS.map(function(pg) {
         return '<option value="' + pg + '"' + (pg === clrProgram ? " selected" : "") + ">" + pg + "</option>";
       }).join("") + "</select>";
-      m.$("#clrLetter").innerHTML = "<div>The following " + sel + " students have been cleared for their Capstone / Research Hardbound</div>" + (names.length ? "<ol>" + names.map(function(n) {
+      m.$("#clrLetter").innerHTML = "<div>The following " + sel + " students have been cleared for their <input class=\"input clr-what\" id=\"clrWhat\" maxlength=\"60\" aria-label=\"Requirement\" value=\"" + esc(clrWhat) + "\"></div>" + (names.length ? "<ol>" + names.map(function(n) {
         return "<li>" + esc(n) + "</li>";
-      }).join("") + '</ol><div class="clr-sign"><b>Cecilia Q. Nacpil</b>Head, Library Services</div>' : '<div class="auto-note" style="margin-top:8px;">Pick the course, tick students above or type names, and the clearance letter appears here.</div>');
+      }).join("") + '</ol><div class="clr-sign"><input class="input clr-signer" id="clrSigner" maxlength="60" aria-label="Signatory name" value="' + esc(clrSigner) + '">Head, Library Services</div>' : '<div class="auto-note" style="margin-top:8px;">Pick the course, tick students above or type names, and the clearance letter appears here.</div>');
+      m.$("#clrWhat").addEventListener("input", function(e) {
+        clrWhat = e.target.value;
+      });
+      var sg = m.$("#clrSigner");
+      if (sg) sg.addEventListener("input", function(e) {
+        clrSigner = e.target.value;
+      });
       m.$("#clrProgram").addEventListener("change", function(e) {
         clrProgram = e.target.value;
         applyProgramFilter();
@@ -1308,7 +1345,7 @@
       var names = allNames();
       if (!names.length) return showErr("Choose or type at least one student first.");
       if (!checkTyped()) return;
-      var blob = buildPdf(clearanceBlocks(names, clrProgram));
+      var blob = buildPdf(clearanceBlocks(names, clrProgram, clrWhat.trim(), clrSigner.trim()));
       var url = URL.createObjectURL(blob), a = document.createElement("a");
       a.href = url;
       a.download = "Release-Clearance-" + (/* @__PURE__ */ new Date()).toISOString().slice(0, 10) + ".pdf";
@@ -1487,12 +1524,18 @@
     });
     function panelNotes(panel) {
       return D.getDB().notifications.filter(function(n) {
-        return n.panel === panel && (panel !== "notification" || noteFilter === "all" || noteCategory(n) === noteFilter);
+        return n.panel === panel && (panel === "revision" ? revFilter === "all" || revCategory(n, !D.getDB().requests) === revFilter : noteFilter === "all" || noteCategory(n) === noteFilter);
       });
     }
     $all("[data-note-filter]", app).forEach(function(b) {
       b.addEventListener("click", function() {
         noteFilter = b.dataset.noteFilter;
+        render();
+      });
+    });
+    $all("[data-rev-filter]", app).forEach(function(b) {
+      b.addEventListener("click", function() {
+        revFilter = b.dataset.revFilter;
         render();
       });
     });
@@ -1672,11 +1715,15 @@
   }
   function galleryFilterBarHTML(state, opts) {
     opts = opts || {};
-    return '<div class="gallery-filters"><div class="search-box" style="max-width:260px;margin-bottom:0;">' + I.search(15) + '<input class="input" id="gallerySearch" placeholder="Search by ' + (opts.hideProgram ? "file name" : "student or file") + '\u2026" value="' + esc(state.gallerySearch || "") + '"></div>' + (opts.hideProgram ? "" : '<select class="course-select" id="galleryProgramFilter"><option value="">All Courses</option>' + D.PROGRAMS.map(function(p) {
-      return '<option value="' + p + '"' + (state.galleryProgram === p ? " selected" : "") + ">" + p + "</option>";
-    }).join("") + "</select>") + '<select class="course-select" id="galleryTypeFilter"><option value="">All Types</option>' + D.TASK_DEFS.map(function(t) {
-      return '<option value="' + t.id + '"' + (state.galleryType === t.id ? " selected" : "") + ">" + t.title + "</option>";
-    }).join("") + "</select></div>";
+    var typeDefs = [["capstone", "Capstone Project"], ["thesis", "Thesis"], ["frontpage", "Book Page"], ["certification", "Certification Examiners"]];
+    function chip(attr, val, label, on) {
+      return '<button type="button" class="chip-box' + (on ? " on" : "") + '" ' + attr + '="' + val + '">' + label + "</button>";
+    }
+    return '<div class="gallery-filters"><div class="search-box" style="max-width:260px;margin-bottom:0;">' + I.search(15) + '<input class="input" id="gallerySearch" placeholder="Search by ' + (opts.hideProgram ? "file name" : "student or file") + '\u2026" value="' + esc(state.gallerySearch || "") + '"></div></div>' + (opts.hideProgram ? "" : '<div class="chip-row">' + chip("data-gal-prog", "", "All", !state.galleryProgram) + D.PROGRAMS.map(function(p) {
+      return chip("data-gal-prog", p, p, state.galleryProgram === p);
+    }).join("") + "</div>") + '<div class="chip-row">' + chip("data-gal-type", "", "All types", !state.galleryType) + typeDefs.map(function(t) {
+      return chip("data-gal-type", t[0], t[1], state.galleryType === t[0]);
+    }).join("") + "</div>";
   }
   function galleryGridHTML(entries, perms) {
     perms = perms || {};
@@ -1754,15 +1801,18 @@
       search.value = val;
       search.setSelectionRange(val.length, val.length);
     }
-    var programSel = $("#galleryProgramFilter", app);
-    if (programSel) programSel.addEventListener("change", function() {
-      state.galleryProgram = programSel.value;
-      render();
+    $all("[data-gal-prog]", app).forEach(function(b) {
+      b.addEventListener("click", function() {
+        state.galleryProgram = b.dataset.galProg;
+        state.folder = null;
+        render();
+      });
     });
-    var typeSel = $("#galleryTypeFilter", app);
-    if (typeSel) typeSel.addEventListener("change", function() {
-      state.galleryType = typeSel.value;
-      render();
+    $all("[data-gal-type]", app).forEach(function(b) {
+      b.addEventListener("click", function() {
+        state.galleryType = b.dataset.galType;
+        render();
+      });
     });
   }
   function courseSelectHTML(userId, currentProgram) {
@@ -1780,45 +1830,59 @@
   var notesOpen = null;
   function updateNotesHTML() {
     var releases = [
+      { title: "Update 6 features (Dec. 6 2026)", items: [
+        ["BSENT", "new course for registration, uploading, filters, records and clearance."],
+        ["All Folders", "Gallery is now All Folders for Teacher and Admin; students no longer have a Gallery. Course and type filters are boxes."],
+        ["Revision Notice", "filter boxes by course (Teacher and Admin) or by sender (Student)."],
+        ["Release Clearance", "the requirement and the signatory name can now be typed."],
+        ["Student Profile", "shows file count, group members (add and remove, up to 8), account date and approval."],
+        ["Files", "approved files show the progress bar with an Approved sign; PDFs can open in a new tab."]
+      ] },
       { title: "Update 5.1 features (Nov. 30 2026)", items: [
-        ["Notifications", "Update UI/UX"],
-        ["Admin", "Implemented recorder report excel which is downloadable"],
-        ["Files", "Images, Approve and Not approve now because of the technical difficulties that have been found"],
+        ["Notifications", "filter boxes (All, Uploads, Registrations, Password requests), unread dot, Mark all read, uploads grouped per student, short times (2 hrs ago), tap a row to open the file or request, read notices older than 30 days are cleared."],
+        ["Admin", "Student Records grid with course filter and Excel download (filtered, all courses, one sheet per course); progress bars, Needs Review / Approved / Pending status and Filed date in All Students; short intro for every section; recent accepted and declined password requests."],
+        ["Files", "Admin and Teacher can Approve (100%) or Not approve (0%) a file from its popup; Not approve opens the revision notice. Password Requests now has a Recent Decisions button."],
+        ["System update", "the Admin can announce an update: everyone sees a countdown (60 seconds, 2 or 5 minutes) and is logged out automatically; uploads in progress are allowed to finish."],
+        ["Menus", "the (...) menu now holds delete and, on small screens, change course and file actions."],
         ["Manage Students", "progress bars, status (Needs review, Revision sent, Complete, No uploads), sort, course filter boxes, Show more, and delete moved into the more menu."],
-        ["Teacher request", "Name Replacement also UI/UX"],
-        ["Timeout", "Have been found, that i cant automatically time out when closed tab. already fixed"]
+        ["Login", "Forgot Password now sits on the same row as Log in."],
+        ["Files", "tap any file row in a Course Project card or a student table to view it."],
+        ["Pictures", "Frontpage Book and Certification ask for a confirmation before upload."],
+        ["Password", "the eye icon is now crossed out while the password is hidden."],
+        ["Teacher request", "Full name is now First name and Last name."],
+        ["Timeout", "the idle timeout keeps counting after the tab is closed."]
       ] },
       { title: "Update 5 features (Nov. 25 2026)", items: [
         ["Forgot password", "new Send Teacher Request: pick a teacher and send your Student ID, full name, course and new password. The teacher checks your details and accepts it."],
         ["Gallery", "tap any card to see the file name, username, View file, Document Review, Download, date and progress."],
         ["Documents", "BSIE files are checked as a Feasibility Study and BSBA files as a Research paper."],
         ["Pictures", "Frontpage Book and Certification accept JPG, PNG, WebP, GIF or BMP and are shrunk automatically."],
-        ["Implemented new method", "Teacher Request for change password"],
-        ["Release Clearance", "choose the course (BSIT, DIT, BSIE, BSBA) for the letter. which is Option pane"]
+        ["Release Clearance", "choose the course (BSIT, BSENT, DIT, BSIE, BSBA) for the letter."]
       ] },
       { title: "Update 4.1 features (Nov. 18 2026)", items: [
         ["Register", "Name is now First name and Last name. If the email or the name is already registered, a new account is not allowed."],
         ["Login", "After 3 wrong passwords a Forgot password button appears. Enter your email, type the captcha and a reset link is emailed to you."],
         ["Notifications", "Delete all, or tick notices and Delete selected (Notification and Revision Notice)."],
-        ["Student Gallery", "folders per classmate, like the Teacher and Admin gallery."],
-        ["Admin Student Progress", "compact rows per course (BSIT, DIT, BSIE, BSBA). Tap a row to see its students."],
+        ["Student Gallery", "folders per classmate, like the Teacher and Admin gallery. Gallery cards are now equal in size."],
+        ["Admin Student Progress", "compact rows per course (BSIT, BSENT, DIT, BSIE, BSBA). Tap a row to see its students."],
         ["Admin Teacher Accounts", "Student Accounts grouped by course. Tap a teacher or student to view the account, Delete, or Change password (5-second wait, captcha, Privacy & Policy)."]
       ] },
       { title: "Update 4 features (Nov. 12 2026)", items: [
-        ["UI/UX Update", "Adjusted and refixes the panel"],
+        ["Idle timeout", "Student 1hr 30min, Teacher & Admin 30min. A notice appears after the session closes."],
         ["Security", "Names and passwords block unsafe characters and offensive words."]
       ] },
       { title: "Update 3 features (Nov. 12 2026)", items: [
         ["Email login", "Instead of pup.edu.ph it turns into Gmail only."],
-        ["Gallery (Teacher/Admin/Student)", "One folder per student with file count, completed count, tags and last update date, for a cleaner look and less confusion."],
-        ["Delete Student / Delete Teacher", "This deleted Student and Teacher."],
-        ["Release Clearance", "you can also type names which is by add(+)  remove(-)."]
+        ["Manage Students", "one collapsible row per student (no more overlap). Click a row to see requirements, tags and files."],
+        ["Gallery (Teacher/Admin)", "one folder per student with file count, completed count, tags and last update date, for a cleaner look and less confusion."],
+        ["Delete Student (Teacher or Admin) / Delete Teacher (Admin)", "trash icon, popup with a 5-second wait. Removes the account, files and progress. The Admin\u2019s Recently Deleted button lists who was deleted, by whom and when (a record only, nothing can be restored)."],
+        ["Release Clearance", "you can also type names by hand (+ / -). Typed names are added to the letter and PDF. Only ticked students (who have accounts) get the message."]
       ] },
       { title: "Update 2 features (Nov. 5 2026)", items: [
-        ["Idle timeout", "Student 1hr 30min, Teacher & Admin 30min. The session closes automatically and a notice appears on the dashboard: This Student/Teacher/Admin has been logged out due to no activities."],
-        ["Release Clearance", "the Admin sends and releases the clearance."],
-        ["Frontpage Book and Certification Panel Examiners", "One image each (jpg/png, up to 5 MB) per student. Teachers can lock/unlock them like the other requirements."],
-        ["Viewer", "View file shows PDFs, and images inside the site."]
+        ["Idle timeout", "Student 1hr 30min, Teacher & Admin 30min. The session closes automatically and a notice appears on the dashboard: This Student/Teacher/Admin has been logged out due to no activities. They can log in again."],
+        ["Release Clearance (Admin only)", "the Admin sends and releases the clearance."],
+        ["Frontpage Book and Certification Panel Examiners", "one image each (jpg/png, up to 5 MB) per student. Teachers can lock/unlock them like the other requirements."],
+        ["Viewer", "View file shows PDFs, images, .docx and .pptx inside the site. Charts and animations are not shown, and old .doc/.ppt files cannot be previewed (download them instead)."]
       ] }
     ];
     return '<details class="update-notes"' + ((notesOpen === null ? window.matchMedia("(min-width: 901px)").matches : notesOpen) ? " open" : "") + "><summary>" + I.info(15) + " What\u2019s new" + '<span class="notes-chev">' + I.chevronDown(18) + "</span></summary>" + releases.map(function(r) {
@@ -1894,7 +1958,7 @@
     function render(msg) {
       var signinActive = state.mode === "signin";
       var plain = state.mode === "reset" || state.mode === "request";
-      app.innerHTML = '<div class="login-shell"><div class="brand-panel"><div><div class="brand-mark"><div class="mark"><img src="' + assetPath("pup-logo.png") + '" alt="PUP seal" class="mark-img" /></div><span class="brand-eyebrow">CAMPUS RECORDS</span></div><h1 class="brand-title">Web based Thesis &amp; Capstone</h1><p class="brand-sub">Progress Monitoring System</p><p class="brand-copy">One filing system for Capstone and Thesis requirements BSIT, DIT, BSIE and BSBA.</p></div>' + updateNotesHTML() + '</div><div class="form-panel"><div class="form-wrap"><div class="mode-switch"><button type="button" class="mode-btn' + (signinActive || plain ? " active" : "") + '" data-mode="signin">' + I.login(15) + ' Login</button><button type="button" class="mode-btn' + (state.mode === "register" ? " active" : "") + '" data-mode="register">' + I.userPlus(15) + " Register</button></div>" + (msg ? '<div class="msg ' + msg.type + '">' + esc(msg.text) + "</div>" : "") + (state.mode === "forgot" ? forgotFormHTML() : state.mode === "request" ? requestFormHTML() : state.mode === "reset" ? resetFormHTML() : signinActive ? signinFormHTML() : registerFormHTML()) + (plain ? "" : consentBoxHTML(state.consent)) + "</div></div>" + (state.showPolicy ? policyModalHTML() : "") + "</div>";
+      app.innerHTML = '<div class="login-shell"><div class="brand-panel"><div><div class="brand-mark"><div class="mark"><img src="' + assetPath("pup-logo.png") + '" alt="PUP seal" class="mark-img" /></div><span class="brand-eyebrow">CAMPUS RECORDS</span></div><h1 class="brand-title">Web based Thesis &amp; Capstone</h1><p class="brand-sub">Progress Monitoring System</p><p class="brand-copy">One filing system for Capstone and Thesis requirements BSIT, BSENT, DIT, BSIE and BSBA.</p></div>' + updateNotesHTML() + '</div><div class="form-panel"><div class="form-wrap"><div class="mode-switch"><button type="button" class="mode-btn' + (signinActive || plain ? " active" : "") + '" data-mode="signin">' + I.login(15) + ' Login</button><button type="button" class="mode-btn' + (state.mode === "register" ? " active" : "") + '" data-mode="register">' + I.userPlus(15) + " Register</button></div>" + (msg ? '<div class="msg ' + msg.type + '">' + esc(msg.text) + "</div>" : "") + (state.mode === "forgot" ? forgotFormHTML() : state.mode === "request" ? requestFormHTML() : state.mode === "reset" ? resetFormHTML() : signinActive ? signinFormHTML() : registerFormHTML()) + (plain ? "" : consentBoxHTML(state.consent)) + "</div></div>" + (state.showPolicy ? policyModalHTML() : "") + "</div>";
       wire();
       wirePasswordToggles(app);
       wireCaptcha(app, "fgCaptcha");
@@ -2206,7 +2270,6 @@
       }
       var navItems = [
         { key: "projects", label: "Course Projects", icon: "graduationCap" },
-        { key: "gallery", label: "Gallery", icon: "gallery" },
         { key: "notifications", label: "Notifications", icon: "bell", badge: unseenCount(D.getDB().notifications) || null }
       ];
       var unlockedCount = user.tasks.filter(function(t) {
@@ -2219,21 +2282,19 @@
       var maxMB = D.MAX_FILE_BYTES / 1024 / 1024;
       var maxImgMB = D.MAX_IMAGE_BYTES / 1024 / 1024;
       var body;
-      if (state.tab === "gallery") {
-        var courseEntries = collectCourseGalleryEntries(D.getDB(), user.program);
-        var galleryEntries = filterGalleryEntries(courseEntries, state);
-        body = panelHTML({
-          icon: "gallery",
-          iconAccent: "yellow",
-          title: esc(user.program) + " Course Project Gallery",
-          bodyHTML: galleryFilterBarHTML(state, { hideProgram: true }) + staffGalleryHTML(D.getDB(), galleryEntries, state, { staff: false })
-        });
-      } else if (state.tab === "notifications") {
+      if (state.tab === "notifications") {
         body = notificationsTabHTML(D.getDB().notifications);
       } else {
-        var profileBody = '<div style="display:flex;align-items:center;gap:12px;"><div style="width:38px;height:38px;border-radius:8px;background:var(--red-soft);display:flex;align-items:center;justify-content:center;flex-shrink:0;">' + I.graduationCap(19, "var(--red)") + '</div><div><div style="font-weight:700;font-size:14px;">' + esc(user.program) + '</div><div style="font-size:11px;color:var(--sub);font-family:var(--font-mono);">Filed ' + D.fmtDate(user.createdAt) + '</div></div></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px;">' + user.tags.map(function(t) {
-          return '<span class="tag-chip">' + I.tag(10) + esc(t) + "</span>";
-        }).join("") + statusPillHTML(user.status) + "</div>";
+        if (!state.group) state.group = (user.group || []).slice();
+        var filedCount = user.tasks.filter(function(t) {
+          return t.uploads.length > 0;
+        }).length;
+        var gDirty = JSON.stringify(state.group.map(function(x) {
+          return x.trim();
+        }).filter(Boolean)) !== JSON.stringify(user.group || []);
+        var profileBody = '<div class="prof-lines"><div><b>Name:</b> ' + esc(user.name) + "</div><div><b>Course:</b> " + esc(user.program) + "</div><div><b>File Uploaded:</b> " + filedCount + "/" + user.tasks.length + '</div></div><hr class="prof-rule"><div class="prof-group"><div class="prof-group-head"><span>Add Group Associated with</span><button type="button" class="prof-btn" data-grp-add aria-label="Add a group member" title="Add"' + (state.group.length >= 8 ? " disabled" : "") + ">" + I.plus(13) + '</button></div><div class="prof-group-head"><span>Remove</span><button type="button" class="prof-btn" data-grp-remove aria-label="Remove the last group member" title="Remove"' + (state.group.length ? "" : " disabled") + ">" + I.minus(13) + "</button></div>" + (state.group.length ? '<ol class="prof-members">' + state.group.map(function(g, i) {
+          return '<li><input class="input" data-grp-name="' + i + '" maxlength="60" placeholder="Member name" aria-label="Group member ' + (i + 1) + '" value="' + esc(g) + '"></li>';
+        }).join("") + "</ol>" : "") + (state.groupErr ? '<div class="upload-error" style="margin-top:8px;">' + esc(state.groupErr) + "</div>" : "") + ((gDirty || state.group.length) ? '<button type="button" class="btn btn-red small" data-grp-save style="margin-top:8px;">Save group</button>' : "") + '</div><hr class="prof-rule"><div class="prof-lines"><div><b>Account Created:</b> ' + esc(D.fmtDate(user.createdAt)) + "</div><div><b>Approved By:</b> (Automatic)</div></div>";
         body = greetingHTML("Welcome back, " + firstName(user.name) + ".", "Here's where your course projects and required images stand.") + statPanelHTML([
           { icon: "unlock", num: unlockedCount, label: "UNLOCKED", bg: "var(--red-soft)", fg: "var(--red)" },
           { icon: "lock", num: lockedCount, label: "LOCKED", bg: "var(--paper-soft)", fg: "var(--sub)" },
@@ -2254,6 +2315,38 @@
       paint(app, shellOpenHTML(user, "STUDENT RECORD", navItems, state.tab) + '<div class="tab-body' + fadeFor(state.tab) + '">' + body + "</div>" + shellCloseHTML());
       wireHeader();
       wireGalleryFilters(app, state, render);
+      var gAdd = $("[data-grp-add]", app), gRem = $("[data-grp-remove]", app), gSave = $("[data-grp-save]", app);
+      if (gAdd) gAdd.addEventListener("click", function() {
+        if (state.group.length >= 8) return;
+        state.group.push("");
+        state.groupErr = "";
+        render();
+        var ins = $all("[data-grp-name]", app);
+        if (ins.length) ins[ins.length - 1].focus();
+      });
+      if (gRem) gRem.addEventListener("click", function() {
+        state.group.pop();
+        state.groupErr = "";
+        render();
+      });
+      $all("[data-grp-name]", app).forEach(function(inp) {
+        inp.addEventListener("input", function() {
+          state.group[+inp.dataset.grpName] = inp.value;
+        });
+      });
+      if (gSave) gSave.addEventListener("click", function() {
+        gSave.disabled = true;
+        D.setGroupMembers(state.group).then(function(r) {
+          if (r && r.ok === false) {
+            state.groupErr = r.error || r.message || "Couldn't save.";
+            render();
+            return;
+          }
+          state.group = null;
+          state.groupErr = "";
+          render();
+        });
+      });
       $all(".side-link").forEach(function(b) {
         b.addEventListener("click", function() {
           state.tab = b.dataset.tab;
@@ -2384,7 +2477,7 @@
       var navItems = [
         { key: "pending", label: "New Registrations", icon: "bell", badge: pending.length || null },
         { key: "manage", label: "Manage Students", icon: "users" },
-        { key: "gallery", label: "Gallery", icon: "gallery" },
+        { key: "gallery", label: "All Folders", icon: "folder" },
         { key: "notifications", label: "Notifications", icon: "bell", badge: unseenCount(notifications) || null }
       ];
       var body = "";
@@ -2452,7 +2545,7 @@
         body = panelHTML({
           icon: "gallery",
           iconAccent: "yellow",
-          title: "Course Project Gallery",
+          title: "All Folders",
           extraHTML: pillHTML(galleryEntries.length + " files", "gray"),
           bodyHTML: galleryFilterBarHTML(state) + staffGalleryHTML(db, galleryEntries, state)
         });
@@ -2615,7 +2708,7 @@
       var navItems = [
         { key: "admins", label: "Teacher Accounts", icon: "shieldCheck" },
         { key: "progress", label: "Student Progress", icon: "graduationCap" },
-        { key: "gallery", label: "Gallery", icon: "gallery" },
+        { key: "gallery", label: "All Folders", icon: "folder" },
         { key: "notifications", label: "Notifications", icon: "bell", badge: unseenCount(notifications) || null }
       ];
       var statCards = statPanelHTML([
@@ -2626,7 +2719,7 @@
       var intro = {
         admins: greetingHTML("Welcome, " + firstName(user.name) + ".", "In here you can create teacher accounts and change both Student and Teacher passwords."),
         progress: greetingHTML("Student Progress", "This shows all the students and their progress.") + statCards,
-        gallery: greetingHTML("Gallery Sections", "These folders show student work and software copies."),
+        gallery: greetingHTML("All Folders", "These folders show student work and software copies."),
         notifications: greetingHTML("Notifications", "This section shows revision notices, upload and registration notifications, and password requests that are pending or decided.")
       };
       var greeting = intro[state.tab] || "";
@@ -2731,7 +2824,7 @@
         body = greeting + panelHTML({
           icon: "gallery",
           iconAccent: "yellow",
-          title: "Course Project Gallery",
+          title: "All Folders",
           extraHTML: pillHTML(galleryEntries.length + " files", "gray"),
           bodyHTML: galleryFilterBarHTML(state) + staffGalleryHTML(db, galleryEntries, state)
         });

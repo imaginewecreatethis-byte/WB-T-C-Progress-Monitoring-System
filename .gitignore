@@ -1,0 +1,14 @@
+# Environment / secrets — never commit these
+.env
+.env.*
+*.pem
+*.key
+secrets.json
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+*.log
+
+# Dependencies (if this project ever grows a build step)
+node_modules/
