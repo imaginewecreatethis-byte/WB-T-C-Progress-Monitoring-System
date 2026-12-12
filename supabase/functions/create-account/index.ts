@@ -59,6 +59,7 @@ Deno.serve(async (req) => {
       : { role: "user", status: "approved", name, program, created_by: me.id, created_by_name: me.name };
     const { error: upErr } = await admin.from("profiles").update(patch).eq("id", made.user.id);
     if (upErr) {
+    console.error("Profile update failed", upErr.message);
       await admin.auth.admin.deleteUser(made.user.id);
       return json({ error: "Couldn't finish creating that account. Please try again." }, 400);
     }
@@ -71,15 +72,18 @@ Deno.serve(async (req) => {
         const line = kind === "teacher"
           ? "Your Teacher account has been created. Please proceed to open your account."
           : "Your account has been created. Please proceed to open your account.";
-        const html = `<p>Hi, <b>${esc(first)}</b></p><p>${line}</p><p>Log in with this email address (<b>${esc(email)}</b>) and the password given to you by your ${kind === "teacher" ? "Admin" : "Teacher"}. You can change it any time with <i>Forgot password</i>.</p><p style="color:#666">WB-T&amp;C Progress Monitoring System</p>`;
+        const html = `<p>Hi, <b>${esc(first)}</b></p><p>${line}</p><p>Log in with this email address (<b>${esc(email)}</b>) and the password given to you by your ${kind === "teacher" ? "Admin" : "Teacher"}. You can change it any time with <i>Forgot password</i>.</p><p style="color:#666">WB-T&amp;C Progress Monitoring System</p><hr style="border:none;border-top:1px solid #ddd"><p style="color:#888;font-size:12px">Data Privacy Notice: Your personal information is collected and handled in accordance with the Data Privacy Act of 2012 (Republic Act No. 10173). It is used only for your WB-T&amp;C account. If you did not expect this email, you can ignore it.</p>`;
         const r = await fetch("https://api.brevo.com/v3/smtp/email", {
           method: "POST",
           headers: { "api-key": key, "content-type": "application/json" },
           body: JSON.stringify({ sender: { name: "WB-T&C", email: sender }, to: [{ email }], subject: "Your account has been created", htmlContent: html }),
         });
         emailSent = r.ok;
+        if (!r.ok) console.error("Brevo error", r.status, await r.text());
+      } else {
+        console.error("Missing BREVO_API_KEY or BREVO_SENDER secret");
       }
-    } catch (_) { /* ignore */ }
+    } catch (e) { console.error("Email failed", String(e)); }
     return json({ ok: true, emailSent });
   } catch (e) {
     return json({ error: "Something went wrong. Please try again." }, 500);
