@@ -5,6 +5,13 @@ BSIT, DIT, BSIE, BSBENT and BSBA. Students upload their files online, an Admin
 reviews them, and approved students can see and open the files their
 classmates submitted in the **same course**.
 
+
+## Update 6 (Update needed)
+- When Admin announce update on update it will automatically refreshes the system or show the pop up layout
+- 
+
+
+
 ## Update 6
 - New account:
 - Login:
@@ -16,6 +23,8 @@ classmates submitted in the **same course**.
 - Folders: 
 - Download Marks:
 - BSENT Course Support:
+- UI/UX Feature Update
+
 
 ## Update 5
 -
