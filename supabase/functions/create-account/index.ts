@@ -55,8 +55,8 @@ Deno.serve(async (req) => {
     });
     if (mkErr || !made?.user) return json({ error: "Couldn't create that account. The name or email may already be used." }, 400);
     const patch = kind === "teacher"
-      ? { role: "admin", status: "active", name, program }
-      : { role: "user", status: "approved", name, program, created_by: me.id, created_by_name: me.name };
+      ? { role: "admin", status: "active", name, first_name: first, last_name: last, program }
+      : { role: "user", status: "approved", name, first_name: first, last_name: last, program, created_by: me.id, created_by_name: me.name };
     const { error: upErr } = await admin.from("profiles").update(patch).eq("id", made.user.id);
     if (upErr) {
     console.error("Profile update failed", upErr.message);
